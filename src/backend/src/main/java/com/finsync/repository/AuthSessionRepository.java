@@ -32,4 +32,8 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> 
 
     /** Includes expired sessions; suitable for revoking every unrevoked session. */
     List<AuthSession> findAllByUser_IdAndRevokedAtIsNullOrderById(UUID userId);
+
+    /** Active, non-revoked sessions ordered newest first for session management display. */
+    List<AuthSession> findAllByUser_IdAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+            UUID userId, java.time.Instant now);
 }
