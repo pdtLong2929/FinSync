@@ -9,6 +9,7 @@ import com.finsync.entity.enums.WalletType;
 import com.finsync.exception.ApiException;
 import com.finsync.repository.PersonalTransactionRepository;
 import com.finsync.repository.PersonalWalletRepository;
+import com.finsync.repository.SavingsContributionRepository;
 import com.finsync.repository.UserRepository;
 import com.finsync.repository.WalletTransferRepository;
 import com.finsync.security.SessionPrincipal;
@@ -30,6 +31,7 @@ public class PersonalBalanceSupport {
     private final PersonalWalletRepository wallets;
     private final PersonalTransactionRepository transactions;
     private final WalletTransferRepository transfers;
+    private final SavingsContributionRepository savingsContributions;
 
     public User lockActiveUser(SessionPrincipal principal) {
         if (principal == null || principal.userId() == null) {
@@ -73,6 +75,18 @@ public class PersonalBalanceSupport {
         return computeNet(wallet.getOpeningBalance(), txNet, in, out);
     }
 
+    public BigDecimal computeWalletReserved(UUID walletId) {
+        return savingsContributions.sumNetReservedByWalletId(walletId);
+    }
+
+    public void assertWalletReserveIntact(PersonalWallet wallet) {
+        BigDecimal reserved = computeWalletReserved(wallet.getId());
+        if (reserved.signum() > 0) {
+            BigDecimal current = computeWalletBalance(wallet);
+            BudgetAndSavingsMath.assertReservePreserved(current, reserved);
+        }
+    }
+
     public static BigDecimal computeNet(BigDecimal opening, BigDecimal txNet, BigDecimal transfersIn, BigDecimal transfersOut) {
         return opening.add(txNet).add(transfersIn).subtract(transfersOut);
     }
@@ -91,6 +105,8 @@ public class PersonalBalanceSupport {
 
     public WalletResponse toWalletResponse(PersonalWallet wallet) {
         BigDecimal current = computeWalletBalance(wallet);
+        BigDecimal reserved = computeWalletReserved(wallet.getId());
+        BigDecimal available = current.subtract(reserved);
         return new WalletResponse(
                 wallet.getId(),
                 wallet.getName(),
@@ -98,6 +114,8 @@ public class PersonalBalanceSupport {
                 wallet.getCurrencyCode(),
                 MoneyValidation.format(wallet.getOpeningBalance()),
                 MoneyValidation.format(current),
+                MoneyValidation.format(reserved),
+                MoneyValidation.format(available),
                 wallet.getColorKey(),
                 wallet.isArchived(),
                 wallet.getArchivedAt(),

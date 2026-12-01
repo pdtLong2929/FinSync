@@ -78,6 +78,10 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
                 user.getId(), walletId, categoryId, type, scope, fromDate, toDate,
                 searchPattern, PageRequest.of(boundedPage, boundedSize));
 
+        return mapTransactionPage(result);
+    }
+
+    TransactionPageResponse mapTransactionPage(Page<PersonalTransaction> result) {
         List<UUID> ids = result.getContent().stream().map(PersonalTransaction::getId).toList();
         Map<UUID, List<TransactionAttachment>> byTx = ids.isEmpty()
                 ? Map.of()
@@ -162,6 +166,9 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
         tx.setRequestId(request.requestId());
         tx.setRequestHash(requestHash);
         tx = transactions.saveAndFlush(tx);
+        if (tx.getType() == TransactionType.EXPENSE) {
+            balanceSupport.assertWalletReserveIntact(wallet);
+        }
         return toResponse(tx, List.of());
     }
 
@@ -298,6 +305,9 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
         tx.setRequestId(request.requestId());
         tx.setRequestHash(requestHash);
         tx = transactions.saveAndFlush(tx);
+        if (tx.getType() == TransactionType.EXPENSE) {
+            balanceSupport.assertWalletReserveIntact(wallet);
+        }
         return toResponse(tx, List.of());
     }
 
@@ -386,6 +396,10 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
         }
 
         transactions.flush();
+        balanceSupport.assertWalletReserveIntact(currentWallet);
+        if (!targetWallet.getId().equals(currentWallet.getId())) {
+            balanceSupport.assertWalletReserveIntact(targetWallet);
+        }
         return toResponse(tx, attachments.findByTransaction_IdOrderBySortOrderAsc(tx.getId()));
     }
 
@@ -403,6 +417,7 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
         tx.setDeletedAt(now);
         tx.setUndoExpiresAt(now.plusSeconds(UNDO_WINDOW_SECONDS));
         transactions.flush();
+        balanceSupport.assertWalletReserveIntact(tx.getWallet());
         return toResponse(tx, attachments.findByTransaction_IdOrderBySortOrderAsc(tx.getId()));
     }
 
@@ -428,6 +443,7 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
         tx.setDeletedAt(null);
         tx.setUndoExpiresAt(null);
         transactions.flush();
+        balanceSupport.assertWalletReserveIntact(wallet);
         return toResponse(tx, attachments.findByTransaction_IdOrderBySortOrderAsc(tx.getId()));
     }
 

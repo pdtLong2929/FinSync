@@ -61,11 +61,16 @@ public class ApiExceptionHandler {
                 if ("uk_group_members_group_user".equals(name)) {
                     return api(new ApiException(409, "ALREADY_GROUP_MEMBER", "User is already a member of this group"));
                 }
+                if ("uk_budgets_user_cat_cur_period".equals(name)) {
+                    return api(new ApiException(409, "BUDGET_ALREADY_EXISTS",
+                            "A budget for this category, currency, and period already exists"));
+                }
                 if ("uk_group_fund_entries_request_id".equals(name)
                         || "uk_group_expenses_request_id".equals(name)
                         || "uk_settlements_request_id".equals(name)
                         || "uk_personal_transactions_request_id".equals(name)
-                        || "uk_wallet_transfers_request_id".equals(name)) {
+                        || "uk_wallet_transfers_request_id".equals(name)
+                        || "uk_savings_contributions_request_id".equals(name)) {
                     return api(new ApiException(409, "IDEMPOTENCY_CONFLICT", "Duplicate requestId conflicts with a concurrent write"));
                 }
                 if ("uk_transaction_attachments_storage_key".equals(name)

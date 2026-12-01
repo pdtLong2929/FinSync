@@ -37,11 +37,11 @@ class PersonalBalanceMathTests {
         assertEquals(new BigDecimal("800000.00"), balance);
 
         var vndBank = new WalletResponse(UUID.randomUUID(), "Techcombank", WalletType.BANK,
-                CurrencyCode.VND, "1000000.00", "1000000.00", "violet", false, null, 0L, Instant.now());
+                CurrencyCode.VND, "1000000.00", "1000000.00", "0.00", "1000000.00", "violet", false, null, 0L, Instant.now());
         var vndCredit = new WalletResponse(UUID.randomUUID(), "Visa", WalletType.CREDIT_CARD,
-                CurrencyCode.VND, "0.00", "-200000.00", "red", true, Instant.now(), 0L, Instant.now());
+                CurrencyCode.VND, "0.00", "-200000.00", "0.00", "-200000.00", "red", true, Instant.now(), 0L, Instant.now());
         var usdWallet = new WalletResponse(UUID.randomUUID(), "Travel USD", WalletType.CASH,
-                CurrencyCode.USD, "100.00", "125.50", "green", false, null, 0L, Instant.now());
+                CurrencyCode.USD, "100.00", "125.50", "0.00", "125.50", "green", false, null, 0L, Instant.now());
 
         var netWorth = PersonalBalanceSupport.computeNetWorthByCurrency(List.of(vndBank, vndCredit, usdWallet));
         assertEquals("800000.00", netWorth.get(CurrencyCode.VND));

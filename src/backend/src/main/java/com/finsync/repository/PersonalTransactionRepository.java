@@ -1,6 +1,7 @@
 package com.finsync.repository;
 
 import com.finsync.entity.PersonalTransaction;
+import com.finsync.entity.enums.CurrencyCode;
 import com.finsync.entity.enums.TransactionScope;
 import com.finsync.entity.enums.TransactionType;
 import org.springframework.data.domain.Page;
@@ -109,4 +110,53 @@ public interface PersonalTransactionRepository extends JpaRepository<PersonalTra
                                            @Param("toDate") LocalDate toDate,
                                            @Param("searchPattern") String searchPattern,
                                            Pageable pageable);
+
+    @Query("""
+            select coalesce(sum(t.amount), 0) from PersonalTransaction t
+            where t.wallet.user.id = :userId
+              and t.wallet.currencyCode = :currencyCode
+              and t.category.id = :categoryId
+              and t.type = com.finsync.entity.enums.TransactionType.EXPENSE
+              and t.scope = com.finsync.entity.enums.TransactionScope.PERSONAL
+              and t.deletedAt is null
+              and t.transactionDate >= :periodStart
+              and t.transactionDate <= :periodEnd
+            """)
+    BigDecimal sumPersonalExpenseForBudget(@Param("userId") UUID userId,
+                                           @Param("categoryId") UUID categoryId,
+                                           @Param("currencyCode") CurrencyCode currencyCode,
+                                           @Param("periodStart") LocalDate periodStart,
+                                           @Param("periodEnd") LocalDate periodEnd);
+
+    @Query(value = """
+            select t from PersonalTransaction t
+            join fetch t.wallet w
+            join fetch t.category c
+            where w.user.id = :userId
+              and w.currencyCode = :currencyCode
+              and c.id = :categoryId
+              and t.type = com.finsync.entity.enums.TransactionType.EXPENSE
+              and t.scope = com.finsync.entity.enums.TransactionScope.PERSONAL
+              and t.deletedAt is null
+              and t.transactionDate >= :periodStart
+              and t.transactionDate <= :periodEnd
+            order by t.transactionDate desc, t.createdAt desc
+            """,
+            countQuery = """
+            select count(t) from PersonalTransaction t
+            where t.wallet.user.id = :userId
+              and t.wallet.currencyCode = :currencyCode
+              and t.category.id = :categoryId
+              and t.type = com.finsync.entity.enums.TransactionType.EXPENSE
+              and t.scope = com.finsync.entity.enums.TransactionScope.PERSONAL
+              and t.deletedAt is null
+              and t.transactionDate >= :periodStart
+              and t.transactionDate <= :periodEnd
+            """)
+    Page<PersonalTransaction> findPersonalExpensesForBudget(@Param("userId") UUID userId,
+                                                            @Param("categoryId") UUID categoryId,
+                                                            @Param("currencyCode") CurrencyCode currencyCode,
+                                                            @Param("periodStart") LocalDate periodStart,
+                                                            @Param("periodEnd") LocalDate periodEnd,
+                                                            Pageable pageable);
 }

@@ -7,6 +7,7 @@ import com.finsync.entity.enums.CurrencyCode;
 import com.finsync.exception.ApiException;
 import com.finsync.repository.PersonalTransactionRepository;
 import com.finsync.repository.PersonalWalletRepository;
+import com.finsync.repository.SavingsContributionRepository;
 import com.finsync.repository.WalletTransferRepository;
 import com.finsync.security.SessionPrincipal;
 import com.finsync.service.WalletService;
@@ -28,6 +29,7 @@ public class WalletServiceImpl implements WalletService {
     private final PersonalWalletRepository wallets;
     private final PersonalTransactionRepository transactions;
     private final WalletTransferRepository transfers;
+    private final SavingsContributionRepository savingsContributions;
 
     @Override
     @Transactional(readOnly = true)
@@ -93,10 +95,11 @@ public class WalletServiceImpl implements WalletService {
         CurrencyCode targetCurrency = request.currencyCode() != null ? request.currencyCode() : wallet.getCurrencyCode();
         if (request.currencyCode() != null && request.currencyCode() != wallet.getCurrencyCode()) {
             boolean hasActivity = transactions.existsByWallet_Id(wallet.getId())
-                    || transfers.existsByFromWallet_IdOrToWallet_Id(wallet.getId(), wallet.getId());
+                    || transfers.existsByFromWallet_IdOrToWallet_Id(wallet.getId(), wallet.getId())
+                    || savingsContributions.existsByWallet_Id(wallet.getId());
             if (hasActivity) {
                 throw new ApiException(409, "CURRENCY_IMMUTABLE",
-                        "Wallet currency cannot change after transactions or transfers exist");
+                        "Wallet currency cannot change after transactions, transfers, or savings contributions exist");
             }
             wallet.setCurrencyCode(targetCurrency);
         }
@@ -107,6 +110,9 @@ public class WalletServiceImpl implements WalletService {
             wallet.setOpeningBalance(opening);
         }
         wallets.flush();
+        if (request.openingBalance() != null) {
+            balanceSupport.assertWalletReserveIntact(wallet);
+        }
         return balanceSupport.toWalletResponse(wallet);
     }
 
@@ -117,6 +123,10 @@ public class WalletServiceImpl implements WalletService {
         PersonalWallet wallet = balanceSupport.lockOwnedWallet(walletId, user.getId());
         if (wallet.isArchived()) {
             throw new ApiException(409, "WALLET_ALREADY_ARCHIVED", "Wallet is already archived");
+        }
+        if (balanceSupport.computeWalletReserved(wallet.getId()).signum() > 0) {
+            throw new ApiException(409, "WALLET_HAS_SAVINGS_RESERVE",
+                    "Release all savings allocated from this wallet before archiving");
         }
         wallet.setArchivedAt(Instant.now());
         wallets.flush();

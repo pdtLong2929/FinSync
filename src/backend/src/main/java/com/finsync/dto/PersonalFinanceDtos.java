@@ -43,6 +43,8 @@ public final class PersonalFinanceDtos {
             CurrencyCode currencyCode,
             String openingBalance,
             String currentBalance,
+            String reservedBalance,
+            String availableBalance,
             String colorKey,
             boolean archived,
             Instant archivedAt,

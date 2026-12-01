@@ -87,6 +87,8 @@ public class WalletTransferServiceImpl implements WalletTransferService {
             throw new ApiException(422, "INSUFFICIENT_WALLET_BALANCE",
                     "Source wallet balance is insufficient for this transfer");
         }
+        BigDecimal reserved = balanceSupport.computeWalletReserved(fromWallet.getId());
+        BudgetAndSavingsMath.assertReservePreserved(sourceBalance.subtract(amount), reserved);
 
         WalletTransfer transfer = new WalletTransfer();
         transfer.setFromWallet(fromWallet);
