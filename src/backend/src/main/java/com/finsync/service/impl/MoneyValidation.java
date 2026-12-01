@@ -58,6 +58,24 @@ public final class MoneyValidation {
         return raw.setScale(2, RoundingMode.UNNECESSARY);
     }
 
+    public static BigDecimal requireSignedAmount(BigDecimal raw, CurrencyCode currency, String field) {
+        if (raw == null) {
+            throw ApiException.invalid(field, "Amount is required");
+        }
+        BigDecimal normalized = raw.stripTrailingZeros();
+        int scale = Math.max(0, normalized.scale());
+        int allowed = allowedScale(currency);
+        if (scale > allowed) {
+            throw ApiException.invalid(field, currency == CurrencyCode.VND
+                    ? "VND amounts must be whole numbers without fractional decimals"
+                    : "USD amounts support at most 2 decimal places");
+        }
+        if (normalized.abs().compareTo(MAX_AMOUNT) > 0) {
+            throw ApiException.invalid(field, "Amount exceeds supported numeric precision");
+        }
+        return raw.setScale(2, RoundingMode.UNNECESSARY);
+    }
+
     public static long toMinorUnits(BigDecimal amount, CurrencyCode currency) {
         int shift = allowedScale(currency);
         return amount.movePointRight(shift).longValueExact();
