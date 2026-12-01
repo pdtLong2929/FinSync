@@ -52,6 +52,7 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
     private final GroupExpenseRepository groupExpenses;
     private final SettlementRepository settlements;
     private final GroupFundEntryRepository groupFundEntries;
+    private final NotificationEmitter notificationEmitter;
 
     @Override
     @Transactional(readOnly = true)
@@ -168,6 +169,8 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
         tx = transactions.saveAndFlush(tx);
         if (tx.getType() == TransactionType.EXPENSE) {
             balanceSupport.assertWalletReserveIntact(wallet);
+            notificationEmitter.evaluateBudgetsForExpense(
+                    user.getId(), category.getId(), wallet.getCurrencyCode(), tx.getTransactionDate());
         }
         return toResponse(tx, List.of());
     }
@@ -400,6 +403,10 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
         if (!targetWallet.getId().equals(currentWallet.getId())) {
             balanceSupport.assertWalletReserveIntact(targetWallet);
         }
+        if (tx.getScope() == TransactionScope.PERSONAL && tx.getType() == TransactionType.EXPENSE) {
+            notificationEmitter.evaluateBudgetsForExpense(
+                    user.getId(), tx.getCategory().getId(), targetWallet.getCurrencyCode(), tx.getTransactionDate());
+        }
         return toResponse(tx, attachments.findByTransaction_IdOrderBySortOrderAsc(tx.getId()));
     }
 
@@ -444,6 +451,10 @@ public class PersonalTransactionServiceImpl implements PersonalTransactionServic
         tx.setUndoExpiresAt(null);
         transactions.flush();
         balanceSupport.assertWalletReserveIntact(wallet);
+        if (tx.getScope() == TransactionScope.PERSONAL && tx.getType() == TransactionType.EXPENSE) {
+            notificationEmitter.evaluateBudgetsForExpense(
+                    user.getId(), tx.getCategory().getId(), wallet.getCurrencyCode(), tx.getTransactionDate());
+        }
         return toResponse(tx, attachments.findByTransaction_IdOrderBySortOrderAsc(tx.getId()));
     }
 

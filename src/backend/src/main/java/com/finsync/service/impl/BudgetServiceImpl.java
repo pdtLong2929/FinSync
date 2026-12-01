@@ -39,6 +39,7 @@ public class BudgetServiceImpl implements BudgetService {
     private final CategoryRepository categories;
     private final PersonalTransactionRepository transactions;
     private final PersonalTransactionServiceImpl txMapper;
+    private final NotificationEmitter notificationEmitter;
 
     @Override
     @Transactional(readOnly = true)
@@ -118,6 +119,7 @@ public class BudgetServiceImpl implements BudgetService {
         budget.setPeriodEnd(range.end());
         budget.setLimitAmount(limitAmount);
         budget = budgets.saveAndFlush(budget);
+        notificationEmitter.evaluateBudgetAlerts(budget);
         return toResponse(budget, user.getId());
     }
 
@@ -141,6 +143,9 @@ public class BudgetServiceImpl implements BudgetService {
                     request.limitAmount(), budget.getCurrencyCode(), "limitAmount"));
         }
         budgets.flush();
+        if (request.limitAmount() != null) {
+            notificationEmitter.evaluateBudgetAlerts(budget);
+        }
         return toResponse(budget, user.getId());
     }
 

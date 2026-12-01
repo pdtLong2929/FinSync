@@ -65,6 +65,10 @@ public class ApiExceptionHandler {
                     return api(new ApiException(409, "BUDGET_ALREADY_EXISTS",
                             "A budget for this category, currency, and period already exists"));
                 }
+                if ("uk_notifications_user_dedup".equals(name)) {
+                    return api(new ApiException(409, "NOTIFICATION_DUPLICATE",
+                            "Notification already exists for this event"));
+                }
                 if ("uk_group_fund_entries_request_id".equals(name)
                         || "uk_group_expenses_request_id".equals(name)
                         || "uk_settlements_request_id".equals(name)

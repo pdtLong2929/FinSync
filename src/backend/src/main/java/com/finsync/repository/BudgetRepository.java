@@ -46,4 +46,19 @@ public interface BudgetRepository extends JpaRepository<Budget, UUID> {
             BudgetPeriodType periodType,
             LocalDate periodStart
     );
+
+    @Query("""
+            select b from Budget b
+            join fetch b.category c
+            where b.user.id = :userId
+              and b.category.id = :categoryId
+              and b.currencyCode = :currencyCode
+              and b.archivedAt is null
+              and b.periodStart <= :txDate
+              and b.periodEnd >= :txDate
+            """)
+    List<Budget> findActiveMatchingBudgets(@Param("userId") UUID userId,
+                                           @Param("categoryId") UUID categoryId,
+                                           @Param("currencyCode") CurrencyCode currencyCode,
+                                           @Param("txDate") LocalDate txDate);
 }

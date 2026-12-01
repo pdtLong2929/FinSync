@@ -3,8 +3,11 @@ package com.finsync.controller;
 import com.finsync.dto.GroupExpenseDtos.CreateGroupExpenseRequest;
 import com.finsync.dto.GroupExpenseDtos.GroupExpensePageResponse;
 import com.finsync.dto.GroupExpenseDtos.GroupExpenseResponse;
+import com.finsync.dto.NotificationDtos.DebtReminderResultResponse;
+import com.finsync.dto.NotificationDtos.SendDebtReminderRequest;
 import com.finsync.security.SessionPrincipal;
 import com.finsync.service.GroupExpenseService;
+import com.finsync.service.NotificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +29,7 @@ import java.util.UUID;
 public class GroupExpenseController {
 
     private final GroupExpenseService expenseService;
+    private final NotificationService notificationService;
 
     @GetMapping
     public GroupExpensePageResponse list(
@@ -54,5 +58,15 @@ public class GroupExpenseController {
             @Valid @RequestBody CreateGroupExpenseRequest request
     ) {
         return expenseService.createExpense(principal, groupId, request);
+    }
+
+    @PostMapping("/{expenseId}/remind")
+    public DebtReminderResultResponse remind(
+            @AuthenticationPrincipal SessionPrincipal principal,
+            @PathVariable UUID groupId,
+            @PathVariable UUID expenseId,
+            @RequestBody(required = false) SendDebtReminderRequest request
+    ) {
+        return notificationService.sendDebtReminder(principal, groupId, expenseId, request);
     }
 }

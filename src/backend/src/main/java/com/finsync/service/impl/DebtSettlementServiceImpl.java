@@ -35,6 +35,7 @@ public class DebtSettlementServiceImpl implements DebtSettlementService {
     private final GroupExpenseSplitRepository splits;
     private final SettlementRepository settlements;
     private final DebtSimplificationEngine debtEngine;
+    private final NotificationEmitter notificationEmitter;
 
     @Override
     @Transactional(readOnly = true)
@@ -180,6 +181,7 @@ public class DebtSettlementServiceImpl implements DebtSettlementService {
         settlement.setRequestId(request.requestId());
         settlement.setRequestHash(requestHash);
         settlement = settlements.saveAndFlush(settlement);
+        notificationEmitter.emitSettlementRecorded(settlement, caller);
 
         return toResponse(settlement, currency);
     }
