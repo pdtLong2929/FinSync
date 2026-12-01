@@ -46,4 +46,4 @@ htmlcov/
 # ---- AI Assistant ----
 .gemini/
 .agents/
-PLAN.md
+PLAN_NHAT.md
