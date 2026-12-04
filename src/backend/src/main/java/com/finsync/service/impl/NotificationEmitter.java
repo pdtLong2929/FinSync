@@ -1,5 +1,6 @@
 package com.finsync.service.impl;
 
+import com.finsync.entity.AiAnalysis;
 import com.finsync.entity.Budget;
 import com.finsync.entity.GroupMember;
 import com.finsync.entity.Notification;
@@ -139,6 +140,27 @@ public class NotificationEmitter {
         n.setDedupKey(dedupKey);
         n.setTitle(title);
         n.setBody(body);
+        notifications.saveAndFlush(n);
+    }
+
+    public void emitAiReady(AiAnalysis analysis) {
+        if (analysis == null) {
+            return;
+        }
+        UUID userId = analysis.getUser().getId();
+        String dedupKey = NotificationKeys.aiReady(analysis.getId(), analysis.getGenerationNumber());
+        if (notifications.existsByUser_IdAndDedupKey(userId, dedupKey)) {
+            return;
+        }
+        Notification n = new Notification();
+        n.setUser(analysis.getUser());
+        n.setType(NotificationType.AI_READY);
+        n.setAiAnalysisId(analysis.getId());
+        n.setDedupKey(dedupKey);
+        n.setTitle("AI financial plan ready for " + analysis.getAnalysisMonth().toString().substring(0, 7));
+        n.setBody("Your " + analysis.getSource().name() + " advisory report (#"
+                + analysis.getGenerationNumber() + ", " + analysis.getCurrencyCode()
+                + ") is ready to review.");
         notifications.saveAndFlush(n);
     }
 }

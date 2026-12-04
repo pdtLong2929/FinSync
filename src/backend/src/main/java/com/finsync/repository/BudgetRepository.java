@@ -61,4 +61,32 @@ public interface BudgetRepository extends JpaRepository<Budget, UUID> {
                                            @Param("categoryId") UUID categoryId,
                                            @Param("currencyCode") CurrencyCode currencyCode,
                                            @Param("txDate") LocalDate txDate);
+
+    @Query("""
+            select b from Budget b
+            join fetch b.category c
+            where b.user.id = :userId
+              and b.currencyCode = :currencyCode
+              and b.periodType = com.finsync.entity.enums.BudgetPeriodType.MONTHLY
+              and b.periodStart = :periodStart
+            """)
+    List<Budget> findMonthlyBudgetsForMonth(@Param("userId") UUID userId,
+                                            @Param("currencyCode") CurrencyCode currencyCode,
+                                            @Param("periodStart") LocalDate periodStart);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select b from Budget b
+            join fetch b.category c
+            where b.user.id = :userId
+              and b.category.id = :categoryId
+              and b.currencyCode = :currencyCode
+              and b.periodType = :periodType
+              and b.periodStart = :periodStart
+            """)
+    Optional<Budget> findByUniquePeriodForUpdate(@Param("userId") UUID userId,
+                                                 @Param("categoryId") UUID categoryId,
+                                                 @Param("currencyCode") CurrencyCode currencyCode,
+                                                 @Param("periodType") BudgetPeriodType periodType,
+                                                 @Param("periodStart") LocalDate periodStart);
 }

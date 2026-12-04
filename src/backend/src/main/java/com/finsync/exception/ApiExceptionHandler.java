@@ -73,6 +73,10 @@ public class ApiExceptionHandler {
                     return api(new ApiException(409, "NOTIFICATION_DUPLICATE",
                             "Notification already exists for this event"));
                 }
+                if ("uk_ai_analyses_user_month".equals(name)) {
+                    return api(new ApiException(409, "AI_ANALYSIS_CONFLICT",
+                            "AI analysis for this month was created or updated concurrently"));
+                }
                 if ("uk_group_fund_entries_request_id".equals(name)
                         || "uk_group_expenses_request_id".equals(name)
                         || "uk_settlements_request_id".equals(name)
