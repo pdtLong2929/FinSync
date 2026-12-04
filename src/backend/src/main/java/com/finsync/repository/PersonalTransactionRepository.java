@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -159,4 +160,21 @@ public interface PersonalTransactionRepository extends JpaRepository<PersonalTra
                                                             @Param("periodStart") LocalDate periodStart,
                                                             @Param("periodEnd") LocalDate periodEnd,
                                                             Pageable pageable);
+
+    @Query("""
+            select t from PersonalTransaction t
+            join fetch t.wallet w
+            join fetch t.category c
+            where w.user.id = :userId
+              and t.scope = com.finsync.entity.enums.TransactionScope.PERSONAL
+              and t.deletedAt is null
+              and t.transactionDate >= :fromDate
+              and t.transactionDate <= :toDate
+              and (:currencyCode is null or w.currencyCode = :currencyCode)
+            order by t.transactionDate asc, t.createdAt asc
+            """)
+    List<PersonalTransaction> findPersonalForReport(@Param("userId") UUID userId,
+                                                    @Param("fromDate") LocalDate fromDate,
+                                                    @Param("toDate") LocalDate toDate,
+                                                    @Param("currencyCode") CurrencyCode currencyCode);
 }
