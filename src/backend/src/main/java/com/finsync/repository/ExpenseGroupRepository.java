@@ -15,4 +15,6 @@ public interface ExpenseGroupRepository extends JpaRepository<ExpenseGroup, UUID
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from ExpenseGroup g where g.id = :id")
     Optional<ExpenseGroup> findByIdForUpdate(@Param("id") UUID id);
+
+    long countByArchivedAtIsNull();
 }

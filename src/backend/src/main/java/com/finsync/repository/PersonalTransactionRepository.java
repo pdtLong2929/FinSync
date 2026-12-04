@@ -177,4 +177,6 @@ public interface PersonalTransactionRepository extends JpaRepository<PersonalTra
                                                     @Param("fromDate") LocalDate fromDate,
                                                     @Param("toDate") LocalDate toDate,
                                                     @Param("currencyCode") CurrencyCode currencyCode);
+
+    long countByDeletedAtIsNull();
 }

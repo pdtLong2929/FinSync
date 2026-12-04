@@ -55,6 +55,10 @@ public class ApiExceptionHandler {
                 if ("uk_users_email".equals(name)) {
                     return api(new ApiException(409, "EMAIL_ALREADY_EXISTS", "Email is already registered"));
                 }
+                if ("uk_categories_type_name".equals(name)) {
+                    return api(new ApiException(409, "CATEGORY_ALREADY_EXISTS",
+                            "A category with this type and name already exists"));
+                }
                 if ("uk_group_members_active_owner".equals(name)) {
                     return api(new ApiException(409, "GROUP_OWNER_CONFLICT", "Group already has an active owner"));
                 }
