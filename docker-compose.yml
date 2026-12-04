@@ -69,6 +69,9 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_EXPIRATION_MS: 900000
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-5}
     volumes:
       - demo_secrets:/run/finsync:ro
     ports:

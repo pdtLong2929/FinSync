@@ -20,9 +20,6 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /** Cached monthly AI financial advisor analysis and application history. */
 @Entity
@@ -66,13 +63,13 @@ public class AiAnalysis extends BaseEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "input_snapshot", columnDefinition = "jsonb", nullable = false)
-    private Map<String, Object> inputSnapshot;
+    private String inputSnapshotJson;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "result", columnDefinition = "jsonb", nullable = false)
-    private Map<String, Object> result;
+    private String resultJson;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "application_history", columnDefinition = "jsonb", nullable = false)
-    private List<Map<String, Object>> applicationHistory = new ArrayList<>();
+    private String applicationHistoryJson = "[]";
 }

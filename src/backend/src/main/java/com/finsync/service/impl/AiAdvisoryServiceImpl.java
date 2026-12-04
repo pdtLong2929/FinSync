@@ -33,8 +33,11 @@ import com.finsync.service.impl.AiAdvisoryEngine.GoalMetricInput;
 import com.finsync.service.impl.AiAdvisoryEngine.PreparedAdvisoryInput;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -68,6 +71,8 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
     private final AiRateLimiter rateLimiter;
     private final NotificationEmitter notificationEmitter;
     private final TransactionTemplate tx;
+    private final PlatformTransactionManager txManager;
+    private final ObjectMapper json;
 
     private record GenerationContext(
             UUID userId,
@@ -83,7 +88,7 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
     public List<AiAnalysisResponse> listAnalyses(SessionPrincipal principal) {
         User user = access.requireActiveUser(principal);
         return aiAnalyses.findByUser_IdOrderByAnalysisMonthDesc(user.getId()).stream()
-                .map(AiAdvisoryServiceImpl::toResponse)
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -103,16 +108,15 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
         YearMonth planYm = ReportAnalyticsMath.parseYearMonth(request.month());
         LocalDate analysisMonth = planYm.atDay(1);
 
-        // Phase 1 (short read transaction): check cache or prepare input without holding locks during AI call.
-        GenerationContext ctx = tx.execute(status -> {
+        // Phase 1 (short read-only transaction): check cache or prepare input without holding locks during AI call.
+        TransactionTemplate readTx = new TransactionTemplate(txManager);
+        readTx.setReadOnly(true);
+        GenerationContext ctx = readTx.execute(status -> {
             User user = access.requireActiveUser(principal);
             Optional<AiAnalysis> existingOpt = aiAnalyses.findByUser_IdAndAnalysisMonth(user.getId(), analysisMonth);
             if (existingOpt.isPresent() && !request.regenerate()) {
                 return new GenerationContext(user.getId(), user.getTimeZone(),
                         toResponse(existingOpt.get()), null, 0, -1L);
-            }
-            if (existingOpt.isPresent() && request.regenerate()) {
-                // Keep currency locked at first creation per database_design.md §5.1.
             }
             CurrencyCode effectiveCurrency = existingOpt.isPresent()
                     ? existingOpt.get().getCurrencyCode()
@@ -164,7 +168,7 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
                 target.setCurrencyCode(prepared.currencyCode());
                 target.setGenerationNumber(1);
                 target.setSchemaVersion(1);
-                target.setApplicationHistory(new ArrayList<>());
+                target.setApplicationHistoryJson("[]");
             } else {
                 target = existingOpt.get();
                 if (target.getGenerationNumber() != ctx.expectedGeneration()
@@ -179,8 +183,8 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
             target.setLimitedHistory(prepared.limitedHistory());
             target.setBaselineMonthCount(prepared.baselineMonthCount());
             target.setGeneratedAt(Instant.now());
-            target.setInputSnapshot(inputSnapshot);
-            target.setResult(finalResult);
+            target.setInputSnapshotJson(writeJson(inputSnapshot));
+            target.setResultJson(writeJson(finalResult));
 
             target = aiAnalyses.saveAndFlush(target);
             notificationEmitter.emitAiReady(target);
@@ -200,8 +204,7 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
                 .orElseThrow(() -> new ApiException(404, "AI_ANALYSIS_NOT_FOUND", "AI analysis not found"));
 
         String requestHash = computeApplyHash(analysisId, request);
-        List<Map<String, Object>> history = analysis.getApplicationHistory() == null
-                ? List.of() : analysis.getApplicationHistory();
+        List<Map<String, Object>> history = readJsonList(analysis.getApplicationHistoryJson());
         for (Map<String, Object> entry : history) {
             Object existingReqId = entry.get("request_id");
             if (existingReqId != null && request.requestId().toString().equals(existingReqId.toString())) {
@@ -246,7 +249,7 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
             totalRequested = totalRequested.add(validatedLimit);
         }
 
-        BigDecimal incomeBaseline = extractIncomeBaseline(analysis.getInputSnapshot());
+        BigDecimal incomeBaseline = extractIncomeBaseline(readJsonMap(analysis.getInputSnapshotJson()));
         if (totalRequested.compareTo(incomeBaseline) > 0 && !request.overIncomeConfirmed()) {
             throw new ApiException(422, "OVER_INCOME_CONFIRMATION_REQUIRED",
                     "Total budget allocations (" + MoneyValidation.format(totalRequested) + " " + currency
@@ -316,7 +319,7 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
 
         List<Map<String, Object>> nextHistory = new ArrayList<>(history);
         nextHistory.add(appEntry);
-        analysis.setApplicationHistory(nextHistory);
+        analysis.setApplicationHistoryJson(writeJson(nextHistory));
         analysis = aiAnalyses.saveAndFlush(analysis);
 
         return toResponse(analysis);
@@ -482,7 +485,7 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
         return IdempotencySupport.sha256(sb.toString());
     }
 
-    private static AiAnalysisResponse toResponse(AiAnalysis a) {
+    private AiAnalysisResponse toResponse(AiAnalysis a) {
         return new AiAnalysisResponse(
                 a.getId(),
                 a.getAnalysisMonth().toString().substring(0, 7),
@@ -493,11 +496,29 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
                 Boolean.TRUE.equals(a.getLimitedHistory()),
                 a.getBaselineMonthCount() != null ? a.getBaselineMonthCount() : 0,
                 a.getGeneratedAt(),
-                a.getInputSnapshot(),
-                a.getResult(),
-                a.getApplicationHistory(),
+                readJsonMap(a.getInputSnapshotJson()),
+                readJsonMap(a.getResultJson()),
+                readJsonList(a.getApplicationHistoryJson()),
                 a.getVersion(),
                 a.getCreatedAt()
         );
+    }
+
+    private String writeJson(Object value) {
+        return json.writeValueAsString(value);
+    }
+
+    private Map<String, Object> readJsonMap(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Map.of();
+        }
+        return json.readValue(raw, new TypeReference<Map<String, Object>>() {});
+    }
+
+    private List<Map<String, Object>> readJsonList(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        return json.readValue(raw, new TypeReference<List<Map<String, Object>>>() {});
     }
 }
