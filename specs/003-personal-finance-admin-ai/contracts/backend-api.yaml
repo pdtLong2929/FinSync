@@ -13,7 +13,7 @@ info:
     - **Live OpenAPI JSON**: `http://localhost:8080/v3/api-docs`
     - **Group Expense & Settlement endpoints**: see `specs/002-group-expense-debt-simplification/contracts/backend-api.yaml`.
     - **Monetary Formatting**: Monetary values in responses are serialized as decimal strings (e.g. `"150000.00"`). `VND` rejects fractional decimals; `USD` permits up to 2 decimal places.
-    - **v1.0 Currency Scope**: `VND` and `USD` are strictly segregated; there is no `exchange_rates` endpoint.
+    - **v1.0 Currency Scope**: `VND` and `USD` ledgers remain strictly segregated; `V10` adds append-only reference `exchange_rates` endpoints (`/exchange-rates/**`, `/admin/exchange-rates`) for display conversion only.
 
 servers:
   - url: http://localhost:8080/api/v1
@@ -32,6 +32,7 @@ tags:
   - name: Notifications & Reminders
   - name: Reports & Exports
   - name: System Administration
+  - name: Reference Exchange Rates
   - name: AI Financial Advisor
 
 paths:
@@ -1133,6 +1134,110 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminAuditLogPageResponse'
 
+  /admin/exchange-rates:
+    get:
+      tags: [Reference Exchange Rates]
+      summary: List latest reference exchange rates and append-only update history (ROLE_ADMIN required)
+      parameters:
+        - name: baseCurrency
+          in: query
+          schema: { $ref: '#/components/schemas/CurrencyCode' }
+        - name: targetCurrency
+          in: query
+          schema: { $ref: '#/components/schemas/CurrencyCode' }
+      responses:
+        '200':
+          description: Current rates and append-only history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRateOverviewResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Reference Exchange Rates]
+      summary: Append a new reference exchange rate entry (UC-ADM-04 AF-03, ROLE_ADMIN required)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExchangeRateRequest'
+      responses:
+        '201':
+          description: Reference rate recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Reference Exchange Rates]
+      summary: Append a new reference exchange rate entry (convenience alias for Admin Web)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExchangeRateRequest'
+      responses:
+        '200':
+          description: Reference rate recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /exchange-rates:
+    get:
+      tags: [Reference Exchange Rates]
+      summary: Get latest reference exchange rates per currency pair
+      responses:
+        '200':
+          description: Latest reference rates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExchangeRateResponse'
+
+  /exchange-rates/convert:
+    get:
+      tags: [Reference Exchange Rates]
+      summary: Convert an amount for reference display using the latest direct or inverse rate
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/CurrencyCode' }
+        - name: to
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/CurrencyCode' }
+        - name: amount
+          in: query
+          required: true
+          schema: { type: number, exclusiveMinimum: 0 }
+      responses:
+        '200':
+          description: Reference conversion result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyConvertResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /ai/analyses:
     get:
       tags: [AI Financial Advisor]
@@ -2034,3 +2139,48 @@ components:
             additionalProperties: true
         version: { type: integer, format: int64 }
         createdAt: { type: string, format: date-time }
+
+    UpdateExchangeRateRequest:
+      type: object
+      required: [baseCurrency, targetCurrency, rate]
+      properties:
+        baseCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        targetCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        rate: { type: number, exclusiveMinimum: 0 }
+        source: { type: string, maxLength: 100, nullable: true }
+        note: { type: string, maxLength: 500, nullable: true }
+
+    ExchangeRateResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        baseCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        targetCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        rate: { type: string, example: "25450.000000" }
+        source: { type: string }
+        effectiveAt: { type: string, format: date-time }
+        updatedByAdminId: { type: string, format: uuid, nullable: true }
+        updatedByAdminEmail: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    ExchangeRateOverviewResponse:
+      type: object
+      properties:
+        currentRates:
+          type: array
+          items: { $ref: '#/components/schemas/ExchangeRateResponse' }
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/ExchangeRateResponse' }
+
+    CurrencyConvertResponse:
+      type: object
+      properties:
+        fromCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        toCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        originalAmount: { type: string }
+        convertedAmount: { type: string }
+        appliedRate: { type: string }
+        rateEffectiveAt: { type: string, format: date-time }
+        rateSource: { type: string }

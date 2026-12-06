@@ -2,14 +2,14 @@
 
 > *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Nguyen Le Duc Nhat (24120403)*
 
-**Source of Truth**: `database_design.md` (Final v1.0, `22` tables)  
+**Source of Truth**: `database_design.md` (Final v1.0, `22` core tables) + `V10` Reference Exchange Rates (`UC-ADM-04 AF-03`)  
 **Database Engine**: PostgreSQL 16  
-**Flyway Migrations Covered**: `V4` through `V9` *(extending `V1`–`V3` from PA3/PA4 to complete **22 / 22** tables)*  
+**Flyway Migrations Covered**: `V4` through `V10` *(extending `V1`–`V3` from PA3/PA4 to **23 / 23** tables)*  
 **ORM**: Spring Data JPA / Hibernate `7.4.5` (`spring.jpa.hibernate.ddl-auto=validate`)
 
 ---
 
-## 1. Complete 22-Table Database Inventory
+## 1. Complete 23-Table Database Inventory
 
 | Migration | Tables Created / Altered | Count | Domain |
 |---|---|---:|---|
@@ -22,7 +22,8 @@
 | `V7__create_notifications_table.sql` *(M4)* | `notifications` | 1 | In-App Notifications |
 | `V8__create_admin_audit_logs_table.sql` *(M6)* | `admin_audit_logs` | 1 | System Administration |
 | `V9__create_ai_analyses_table.sql` *(M7)* | `ai_analyses` (+ `fk_notifications_ai_analysis` on `notifications`) | 1 | AI Financial Advisor |
-| **Total** | | **22** | **Complete FinSync v1.0 Schema** |
+| `V10__create_exchange_rates_table.sql` *(PA5)* | `exchange_rates` (+ initial `USD -> VND` reference seed) | 1 | Reference Exchange Rates (`UC-ADM-04 AF-03`) |
+| **Total** | | **23** | **Complete FinSync v1.0 + PA5 Schema** |
 
 Every table inherits 4 non-null base columns from `BaseEntity` (`@MappedSuperclass`): `id` (`uuid PK`), `created_at` (`timestamptz`), `updated_at` (`timestamptz`), and `version` (`bigint`, `@Version`). All foreign keys enforce `ON DELETE RESTRICT ON UPDATE RESTRICT`.
 
@@ -54,6 +55,7 @@ erDiagram
     users ||--o{ ai_analyses : "user_id"
     users ||--o{ admin_audit_logs : "admin_user_id / target_user_id"
     categories o|--o{ admin_audit_logs : "category_id"
+    users o|--o{ exchange_rates : "updated_by_admin_id"
 ```
 
 ---
@@ -224,7 +226,23 @@ Index: `idx_ai_analyses_user_month_desc (user_id, analysis_month DESC)`.
 
 ---
 
-## 4. Redis Keyspace (Outside PostgreSQL 22 Tables)
+### 3.11. `exchange_rates` -> `ExchangeRate` (`V10` — Table `23 / 23`)
+
+| Column | PostgreSQL | Null | Constraints / Notes |
+|---|---|---|---|
+| `base_currency` | `varchar(3)` | No | `CHECK (base_currency IN ('VND', 'USD'))` |
+| `target_currency` | `varchar(3)` | No | `CHECK (target_currency IN ('VND', 'USD'))`; `CHECK (base_currency <> target_currency)` |
+| `rate` | `numeric(19,6)` | No | `CHECK (rate > 0)` |
+| `source` | `varchar(100)` | No | Default `'ADMIN_MANUAL'`; non-blank check |
+| `effective_at` | `timestamptz` | No | Default `CURRENT_TIMESTAMP` |
+| `updated_by_admin_id` | `uuid` | Yes | `FK -> users(id)` (`fk_exchange_rates_admin`); `NULL` only for `SYSTEM_DEFAULT` seed |
+| `note` | `varchar(500)` | Yes | Optional admin note |
+
+Indexes: `idx_exchange_rates_pair_effective (base_currency, target_currency, effective_at DESC, created_at DESC)`, `idx_exchange_rates_admin (updated_by_admin_id)`. Initial seed: `'33333333-3333-4333-8333-333333333301'` (`USD -> VND`, `25000.000000`, `SYSTEM_DEFAULT`). Append-only reference history; never alters historical ledger balances or debts.
+
+---
+
+## 4. Redis Keyspace (Outside PostgreSQL 23 Tables)
 
 | Key Pattern | TTL | Purpose & Failure Semantics |
 |---|---|---|

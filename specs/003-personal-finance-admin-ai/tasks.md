@@ -80,9 +80,10 @@
 
 ---
 
-## Phase 9: PA5 Integration, Hand-off & Final QA Verification (`Sprint 5` Open)
+## Phase 9: PA5 Integration, Reference Exchange Rates & Final QA Verification
 
-- [ ] T030 [PA5-Prep] Configure CORS in `SecurityConfig` for `src/admin-web`, document safe `ADMIN` bootstrap procedure, and prepare deterministic demo seed script (wallets, 3-month history for AI baseline, near-80%/100% budgets, savings goal, cyclic group debt)
+- [x] T030 [PA5-Prep] Configure CORS in `SecurityConfig` for `src/admin-web`, add opt-in `AdminBootstrapRunner`, and create idempotent `scripts/seed-demo.ps1` (`main` `47438c8`, `61 / 61` PASS)
+- [x] T034 [PA5-11] Add Flyway `V10__create_exchange_rates_table.sql` (`23/23` tables), `ExchangeRate`/`ExchangeRateRepository`/`ExchangeRateDtos`/`ExchangeRateMath`/`ExchangeRateServiceImpl`, `ExchangeRateController`, `/api/v1/admin/exchange-rates` in `AdminController`, `ExchangeRateMathTests`, and `AdminApiTests` coverage (`main` `df03cc6`, **`64 / 64` PASS**)
 - [ ] T031 [PA5-05] Integrate live Python FastAPI microservice (`src/ai-service` on port `8001`) against `contracts/ai-service-api.yaml` and verify Gemini + `BASIC` fallback end-to-end
 - [ ] T032 [PA5-13/14] Wire Mobile (`src/mobile/`) and Admin Web (`src/admin-web/`) clients against `contracts/backend-api.yaml`
-- [ ] T033 [PA5-12/16/17] Execute 50–60 manual functional QA test cases (including Spec Kit refined PA3/PA4 cases and AI Advisor `UC5`), log defects in Bug Report, and fix any Backend bugs discovered
+- [ ] T033 [PA5-12/16/17] Execute 50–60 manual functional QA test cases (including Spec Kit refined PA3/PA4 cases, `UC6` exchange rates, and AI Advisor `UC5`), log defects in Bug Report, and fix any Backend bugs discovered

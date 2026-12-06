@@ -14,9 +14,9 @@ This guide covers starting the FinSync Backend API, inspecting live OpenAPI docu
    ```
 2. Run pure unit tests (no Docker required, from `src/backend/`):
    ```powershell
-   .\mvnw.cmd test -Dtest="ExpenseSplitCalculatorTests,DebtSimplificationEngineTests,AccountValidationTests,PersonalBalanceMathTests,BudgetAndSavingsMathTests,NotificationRulesTests,ReportAnalyticsAndExportTests,AdminAuditSupportTests,AiAdvisoryEngineTests"
+   .\mvnw.cmd test -Dtest="ExpenseSplitCalculatorTests,DebtSimplificationEngineTests,AccountValidationTests,PersonalBalanceMathTests,BudgetAndSavingsMathTests,NotificationRulesTests,ReportAnalyticsAndExportTests,AdminAuditSupportTests,AiAdvisoryEngineTests,AdminBootstrapTests,ExchangeRateMathTests"
    ```
-3. Run full live suite (`56 / 56 PASS` on PostgreSQL 16 + Redis 7, from `src/backend/`):
+3. Run full live suite (`64 / 64 PASS` on PostgreSQL 16 + Redis 7, from `src/backend/`):
    ```powershell
    .\mvnw.cmd test
    ```
@@ -61,6 +61,7 @@ This guide covers starting the FinSync Backend API, inspecting live OpenAPI docu
 1. Call `GET /api/v1/admin/users` as `USER` -> **`403 FORBIDDEN`**.
 2. Call `POST /api/v1/admin/users/{userId}/lock` with `{"reason": "Suspicious activity"}` as `ADMIN` -> **`200 OK`**; locked user's existing JWT fails immediately (`403 ACCOUNT_LOCKED`, verified `< 2s`).
 3. Call `POST /api/v1/admin/users/{userId}/unlock` -> **`200 OK`**, while previously revoked refresh tokens remain rejected (`401`).
+4. Call `POST /api/v1/admin/exchange-rates` (`{"baseCurrency":"USD","targetCurrency":"VND","rate":25450}`) as `ADMIN` -> **`201 Created`** (`403` for `USER`), preserving append-only history; `GET /api/v1/exchange-rates/convert?from=USD&to=VND&amount=10` returns `"254500.00"`.
 
 ### Scenario 7: AI Financial Advisor & Quota/Over-Income Guardrails (`M7`)
 1. `POST /api/v1/ai/analyses` with `{"month": "2026-11", "regenerate": false}` when prior month has zero activity -> **`422 INSUFFICIENT_FINANCIAL_DATA`**.
@@ -77,6 +78,7 @@ This guide covers starting the FinSync Backend API, inspecting live OpenAPI docu
 | `400` | `VALIDATION_ERROR` | Missing required field, unknown JSON property (`fail-on-unknown-properties=true`), invalid enum/UUID |
 | `401` | `UNAUTHORIZED` | Missing, expired, tampered, or blacklisted Bearer JWT / revoked session |
 | `403` | `FORBIDDEN` / `ADMIN_REQUIRED` / `ACCOUNT_LOCKED` | Non-admin on `/api/v1/admin/**`, non-admin `ADMIN_WEB` login, or locked account mid-session |
+| `404` | `EXCHANGE_RATE_NOT_FOUND` | Reference conversion requested for an unconfigured currency pair |
 | `409` | `IDEMPOTENCY_CONFLICT` | Same `requestId` reused with different payload hash or by different owner |
 | `409` | `BUDGET_ALREADY_EXISTS` / `CATEGORY_ALREADY_EXISTS` | Duplicate `(user, category, currency, periodType, periodStart)` or `(type, lower(name))` |
 | `409` | `PROFILE_VERSION_CONFLICT` / `*_VERSION_CONFLICT` | Stale `@Version` on profile, wallet, transaction, budget, goal, category, or AI apply |

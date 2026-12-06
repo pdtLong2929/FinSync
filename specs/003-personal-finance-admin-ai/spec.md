@@ -4,7 +4,7 @@
 
 **Feature Branch**: `003-personal-finance-admin-ai` (`main` Milestones M1–M8)  
 **Created**: `2026-12-06`  
-**Status**: `Implemented & Verified (56/56 Live Tests PASS)`  
+**Status**: `Implemented & Verified (64/64 Live Tests PASS)`  
 **Sprint**: `Sprint 5 / PA5-2026 (Build 3 & Production Hardening)`  
 **Selected Functional Groups**:
 1. **Authentication, Sessions & Profile Extensions** *(Milestone M1 — Functional Groups 1 & 2)*
@@ -15,7 +15,7 @@
 6. **System Administration, Live RBAC & Immutable Audit Logs** *(Milestone M6 — Functional Group 10)*
 7. **AI Financial Advisor & PII-Stripped FastAPI Bridge** *(Milestone M7 — Standalone AI Feature)*
 
-> **v1.0 Scope Alignment Note (`exchange_rates`):** Per `database_design.md` (Final v1.0, 22 tables), `VND` and `USD` remain strictly segregated across personal wallets, budgets, savings goals, reports, and AI analyses with **no currency conversion** and **no `exchange_rates` table or endpoint**. Any legacy draft references to currency-conversion rate management in Admin Web (`PA5-14`) or QA `UC6` align with this authoritative 22-table v1.0 scope.
+> **v1.0 + PA5 Reference Exchange Rates Alignment (`exchange_rates` — `V10`):** Per `database_design.md` (Final v1.0, 22 tables), `VND` and `USD` remain strictly segregated across personal wallets, budgets, savings goals, reports, and AI analyses with zero automatic ledger conversion. To fulfill `PA/PA2/report.md`, `PA/PA3` (`UC-ADM-04 AF-03`), and `PA5_Task_Assignment.md` (`PA5-11`, `PA5-14`, `UC6`), Flyway `V10` adds an append-only `exchange_rates` table strictly for Admin-maintained reference rates (`USD/VND`) and read-only display conversion (`/api/v1/exchange-rates/**`, `/api/v1/admin/exchange-rates`), without modifying historical debts or ledger balances.
 
 ---
 
@@ -123,6 +123,7 @@ As a FinSync Administrator using the Admin Web portal, I want to search users, l
 3. **Given** a `LOCKED` user unlocked via `POST /api/v1/admin/users/{userId}/unlock`, **When** committed, **Then** `users.status` returns to `ACTIVE`, `USER_UNLOCK` is audited, and previously revoked refresh tokens remain unusable.
 4. **Given** an `ADMIN` managing system categories (`POST`, `PATCH`, `POST .../archive`, `POST .../restore`), **When** committed, **Then** optimistic `@Version` and case-insensitive `(type, lower(name))` uniqueness are enforced, existing historical references remain intact, and `admin_audit_logs` captures `before_data` and `after_data`.
 5. **Given** an `ADMIN` viewing `GET /api/v1/admin/telemetry`, **Then** only aggregate counts (`totalUsers`, `activeSessions`, `totalGroups`, etc.) are returned — never private transaction amounts, notes, or attachments.
+6. **Given** an `ADMIN` updating reference currency rates via `POST` or `PUT /api/v1/admin/exchange-rates` (`baseCurrency`, `targetCurrency`, `rate > 0`, `source`), **Then** the system appends an immutable timestamped row to `exchange_rates` (`V10`) preserving prior history, exposes the latest rate via `GET /api/v1/exchange-rates`, and serves reference display conversions via `GET /api/v1/exchange-rates/convert` (including inverse pairs) without altering segregated `VND`/`USD` ledgers.
 
 ---
 
@@ -165,7 +166,7 @@ As a FinSync user, I want the AI Financial Advisor to analyze my prior month's p
 - **FR-007**: System MUST manage `SavingsGoal` CRUD and append-only `ALLOCATE`/`RELEASE` contributions without generating `personal_transactions`, enforcing §4.5 reserve guardrails across all balance-reducing personal operations and archives.
 - **FR-008**: System MUST emit deduplicated in-app `Notification` records for `BUDGET_80`, `BUDGET_100`, `SETTLEMENT_RECORDED`, `AI_READY`, and `DEBT_REMINDER` (recomputing live net debt and enforcing daily recipient-timezone dedup).
 - **FR-009**: System MUST provide `/api/v1/reports/personal/cashflow`, `/api/v1/reports/personal/mom` (`null` growth when previous period is `0`), `/api/v1/reports/groups/{groupId}/summary`, and zero-dependency `.pdf` / `.xlsx` exports.
-- **FR-010**: System MUST provide `/api/v1/admin/**` gated by live DB `ROLE_ADMIN` for user lock/unlock (instant session revocation), category management, non-private aggregate telemetry, and immutable `admin_audit_logs`.
+- **FR-010**: System MUST provide `/api/v1/admin/**` gated by live DB `ROLE_ADMIN` for user lock/unlock (instant session revocation), category management, non-private aggregate telemetry, immutable `admin_audit_logs`, and append-only reference `exchange_rates` management (`GET/POST/PUT /api/v1/admin/exchange-rates`), plus authenticated reference lookup/conversion (`/api/v1/exchange-rates`, `/api/v1/exchange-rates/convert`).
 - **FR-011**: System MUST provide `/api/v1/ai/analyses/**` enforcing PII anonymization (`CAT_*`/`GOAL_*`), 30s timeout + 1 retry + `BASIC` fallback, fail-closed Redis Lua 5/day rate limiting, and idempotent partial `MONTHLY` budget application.
 
 ### Non-Functional & Security Requirements
@@ -173,13 +174,13 @@ As a FinSync user, I want the AI Financial Advisor to analyze my prior month's p
 - **NFR-001 (No Direct Bank Integration)**: System strictly performs manual bookkeeping; zero bank credentials, card PINs, or payment gateway secrets are stored or processed.
 - **NFR-002 (PII Isolation in External AI Calls)**: Outbound HTTP payloads from `HttpAiAdvisoryClient` MUST contain only numeric aggregates and `CAT_*`/`GOAL_*` aliases (`BR-AI-01`).
 - **NFR-003 (Fail-Closed Security & Rate Limiting)**: Unavailable Redis MUST return `503 AUTH_SERVICE_UNAVAILABLE` on authenticated routes and `503 AI_RATE_LIMIT_UNAVAILABLE` on AI generation routes.
-- **NFR-004 (Database Integrity)**: All 22 tables MUST validate cleanly under Hibernate `ddl-auto=validate` and Flyway `V1`–`V9` with `ON DELETE RESTRICT ON UPDATE RESTRICT`.
+- **NFR-004 (Database Integrity)**: All 23 tables MUST validate cleanly under Hibernate `ddl-auto=validate` and Flyway `V1`–`V10` with `ON DELETE RESTRICT ON UPDATE RESTRICT`.
 
 ---
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: Full Maven suite (`.\mvnw.cmd test`) passes **56 / 56 tests** (`0` failures, `0` errors) across 9 unit test classes and 13 `@SpringBootTest` suites against live PostgreSQL 16 and Redis 7.
-- **SC-002**: Flyway migrations `V1`–`V9` provision all **22 / 22** tables defined in `database_design.md` (Final v1.0) with zero custodial card/PIN columns (`ProductionHardeningApiTests`).
+- **SC-001**: Full Maven suite (`.\mvnw.cmd test`) passes **64 / 64 tests** (`0` failures, `0` errors) across 11 unit test classes and 13 `@SpringBootTest` suites against live PostgreSQL 16 and Redis 7.
+- **SC-002**: Flyway migrations `V1`–`V10` provision all **23 / 23** tables (`22` core `database_design.md` v1.0 tables + `exchange_rates`) with zero custodial card/PIN columns (`ProductionHardeningApiTests`).
 - **SC-003**: SpringDoc OpenAPI `3.0.2` serves `/v3/api-docs` and `/swagger-ui.html` covering every endpoint across Auth, Users, Wallets, Transactions, Transfers, Groups, Settlements, Budgets, Savings Goals, Notifications, Reports, Admin, and AI Advisor.
 - **SC-004**: Admin user lock revokes active sessions and blocks subsequent protected requests in `< 2 seconds` (`ProductionHardeningApiTests`).
