@@ -1,0 +1,2036 @@
+openapi: 3.0.3
+info:
+  title: FinSync Backend REST API — Build 3 / PA5 Extensions (M1–M8)
+  version: 1.0.0
+  description: |
+    > *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Nguyen Le Duc Nhat (24120403)*
+
+    Authoritative REST API contract for FinSync Milestones M1–M8 (Personal Finance, Budgets,
+    Savings Goals, In-App Notifications, Reports & PDF/XLSX Export, System Administration,
+    AI Financial Advisor, and M1 Auth/Session/Profile extensions).
+
+    - **Live Swagger UI**: `http://localhost:8080/swagger-ui.html`
+    - **Live OpenAPI JSON**: `http://localhost:8080/v3/api-docs`
+    - **Group Expense & Settlement endpoints**: see `specs/002-group-expense-debt-simplification/contracts/backend-api.yaml`.
+    - **Monetary Formatting**: Monetary values in responses are serialized as decimal strings (e.g. `"150000.00"`). `VND` rejects fractional decimals; `USD` permits up to 2 decimal places.
+    - **v1.0 Currency Scope**: `VND` and `USD` are strictly segregated; there is no `exchange_rates` endpoint.
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local / Docker Compose Backend API
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth & Profile
+  - name: Personal Wallets
+  - name: Personal Transactions
+  - name: Wallet Transfers
+  - name: Budgets
+  - name: Savings Goals
+  - name: Notifications & Reminders
+  - name: Reports & Exports
+  - name: System Administration
+  - name: AI Financial Advisor
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth & Profile]
+      summary: Authenticate user for MOBILE or ADMIN_WEB
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: "Token pair issued (`Cache-Control: no-store`)"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Account locked (`ACCOUNT_LOCKED`) or `ADMIN_WEB` requested by non-admin (`ADMIN_REQUIRED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+
+  /auth/logout-all:
+    post:
+      tags: [Auth & Profile]
+      summary: Revoke all active sessions for the authenticated user
+      responses:
+        '204':
+          description: All sessions revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/sessions:
+    get:
+      tags: [Auth & Profile]
+      summary: List active login sessions for the authenticated user
+      responses:
+        '200':
+          description: Session list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionSummary'
+
+  /auth/sessions/{sessionId}:
+    delete:
+      tags: [Auth & Profile]
+      summary: Revoke a specific active session owned by the caller
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '204':
+          description: Session revoked
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /auth/password/change:
+    post:
+      tags: [Auth & Profile]
+      summary: Change password using current password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Password updated
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/password/forgot:
+    post:
+      tags: [Auth & Profile]
+      summary: Request a one-time password reset token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '202':
+          description: Generic acceptance message returned regardless of email existence
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForgotPasswordResponse'
+
+  /auth/password/reset:
+    post:
+      tags: [Auth & Profile]
+      summary: Confirm password reset and revoke all active sessions
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '204':
+          description: Password reset and sessions revoked
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /users/me:
+    get:
+      tags: [Auth & Profile]
+      summary: Get authenticated user's profile
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+    patch:
+      tags: [Auth & Profile]
+      summary: Update displayName, phoneNumber, defaultCurrency, timeZone, or avatarKey with optimistic locking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /wallets:
+    get:
+      tags: [Personal Wallets]
+      summary: Get personal wallets and currency-segregated Net Worth overview
+      parameters:
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Wallet list and netWorthByCurrency map
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletOverviewResponse'
+    post:
+      tags: [Personal Wallets]
+      summary: Create a personal bookkeeping wallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWalletRequest'
+      responses:
+        '201':
+          description: Wallet created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletResponse'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /wallets/{walletId}:
+    get:
+      tags: [Personal Wallets]
+      summary: Get a single personal wallet with derived balances
+      parameters:
+        - $ref: '#/components/parameters/WalletId'
+      responses:
+        '200':
+          description: Wallet detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletResponse'
+    patch:
+      tags: [Personal Wallets]
+      summary: Update wallet metadata or openingBalance (enforces @Version, currency immutability, and §4.5 reserve floor)
+      parameters:
+        - $ref: '#/components/parameters/WalletId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWalletRequest'
+      responses:
+        '200':
+          description: Wallet updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /wallets/{walletId}/archive:
+    post:
+      tags: [Personal Wallets]
+      summary: Archive wallet (blocked if reservedBalance > 0)
+      parameters:
+        - $ref: '#/components/parameters/WalletId'
+      responses:
+        '200':
+          description: Wallet archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /wallets/{walletId}/unarchive:
+    post:
+      tags: [Personal Wallets]
+      summary: Restore an archived wallet
+      parameters:
+        - $ref: '#/components/parameters/WalletId'
+      responses:
+        '200':
+          description: Wallet restored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletResponse'
+
+  /transactions:
+    get:
+      tags: [Personal Transactions]
+      summary: Search and paginate non-deleted personal & group-movement transactions
+      parameters:
+        - name: walletId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: categoryId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/TransactionType' }
+        - name: scope
+          in: query
+          schema: { $ref: '#/components/schemas/TransactionScope' }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
+        - name: query
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Paginated transactions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPageResponse'
+    post:
+      tags: [Personal Transactions]
+      summary: Create a PERSONAL transaction or link a GROUP_MOVEMENT entry (idempotent by requestId)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTransactionRequest'
+      responses:
+        '201':
+          description: Transaction recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /transactions/{transactionId}:
+    get:
+      tags: [Personal Transactions]
+      summary: Get transaction details including attachment metadata
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: Transaction detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+    patch:
+      tags: [Personal Transactions]
+      summary: Update a PERSONAL transaction (enforces @Version, currency match, and §4.5 reserve floor)
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTransactionRequest'
+      responses:
+        '200':
+          description: Transaction updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags: [Personal Transactions]
+      summary: Soft-delete a transaction and open a 7-second Undo window
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: Transaction soft-deleted with `undoExpiresAt`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /transactions/{transactionId}/undo:
+    post:
+      tags: [Personal Transactions]
+      summary: Restore a soft-deleted transaction within 7 seconds
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: Transaction restored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /transactions/{transactionId}/attachments:
+    post:
+      tags: [Personal Transactions]
+      summary: Attach receipt metadata to a transaction
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddAttachmentRequest'
+      responses:
+        '201':
+          description: Attachment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentResponse'
+
+  /transactions/{transactionId}/attachments/{attachmentId}:
+    delete:
+      tags: [Personal Transactions]
+      summary: Remove attachment metadata from a transaction
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+        - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '204':
+          description: Attachment removed
+
+  /transfers:
+    get:
+      tags: [Wallet Transfers]
+      summary: List internal wallet transfers (optionally filtered by walletId)
+      parameters:
+        - name: walletId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Transfer history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransferResponse'
+    post:
+      tags: [Wallet Transfers]
+      summary: Transfer funds between two active same-owner, same-currency wallets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTransferRequest'
+      responses:
+        '201':
+          description: Transfer recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /budgets:
+    get:
+      tags: [Budgets]
+      summary: List personal budgets with live spending, remaining, uncapped percentage, and alert level
+      parameters:
+        - name: currencyCode
+          in: query
+          schema: { $ref: '#/components/schemas/CurrencyCode' }
+        - name: periodType
+          in: query
+          schema: { $ref: '#/components/schemas/BudgetPeriodType' }
+        - name: activeOn
+          in: query
+          schema: { type: string, format: date }
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Budget list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BudgetResponse'
+    post:
+      tags: [Budgets]
+      summary: Create a WEEKLY (Mon-Sun) or MONTHLY (1st-end) budget for an active EXPENSE category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBudgetRequest'
+      responses:
+        '201':
+          description: Budget created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /budgets/{budgetId}:
+    get:
+      tags: [Budgets]
+      summary: Get a single budget with live utilization metrics
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+      responses:
+        '200':
+          description: Budget detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetResponse'
+    patch:
+      tags: [Budgets]
+      summary: Update budget title or limitAmount (@Version guarded; re-evaluates 80%/100% alerts)
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBudgetRequest'
+      responses:
+        '200':
+          description: Budget updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetResponse'
+
+  /budgets/{budgetId}/transactions:
+    get:
+      tags: [Budgets]
+      summary: Drill down into non-deleted PERSONAL EXPENSE transactions contributing to this budget
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Budget transactions page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPageResponse'
+
+  /budgets/{budgetId}/archive:
+    post:
+      tags: [Budgets]
+      summary: Archive a budget
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+      responses:
+        '200':
+          description: Archived budget
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetResponse'
+
+  /budgets/{budgetId}/unarchive:
+    post:
+      tags: [Budgets]
+      summary: Restore an archived budget
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+      responses:
+        '200':
+          description: Restored budget
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetResponse'
+
+  /savings-goals:
+    get:
+      tags: [Savings Goals]
+      summary: List savings goals with derived savedAmount and uncapped progressPercent
+      parameters:
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Savings goal list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SavingsGoalResponse'
+    post:
+      tags: [Savings Goals]
+      summary: Create a savings goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSavingsGoalRequest'
+      responses:
+        '201':
+          description: Goal created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavingsGoalResponse'
+
+  /savings-goals/{goalId}:
+    get:
+      tags: [Savings Goals]
+      summary: Get savings goal detail, per-wallet allocations, and contribution history
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      responses:
+        '200':
+          description: Goal detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavingsGoalDetailResponse'
+    patch:
+      tags: [Savings Goals]
+      summary: Update savings goal metadata or targetAmount (@Version guarded)
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSavingsGoalRequest'
+      responses:
+        '200':
+          description: Goal updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavingsGoalResponse'
+
+  /savings-goals/{goalId}/archive:
+    post:
+      tags: [Savings Goals]
+      summary: Archive a savings goal (blocked while reserved balance > 0)
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      responses:
+        '200':
+          description: Goal archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavingsGoalResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /savings-goals/{goalId}/unarchive:
+    post:
+      tags: [Savings Goals]
+      summary: Restore an archived savings goal
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      responses:
+        '200':
+          description: Goal restored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavingsGoalResponse'
+
+  /savings-goals/{goalId}/contributions:
+    get:
+      tags: [Savings Goals]
+      summary: List append-only ALLOCATE/RELEASE entries for a goal
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      responses:
+        '200':
+          description: Contribution list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SavingsContributionResponse'
+    post:
+      tags: [Savings Goals]
+      summary: Record ALLOCATE or RELEASE between a PersonalWallet and SavingsGoal (does not create personal_transactions)
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSavingsContributionRequest'
+      responses:
+        '201':
+          description: Contribution recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavingsContributionResponse'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /notifications:
+    get:
+      tags: [Notifications & Reminders]
+      summary: List user notifications with total unreadCount
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Notification page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPageResponse'
+
+  /notifications/{notificationId}/read:
+    post:
+      tags: [Notifications & Reminders]
+      summary: Mark a single notification as read
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+
+  /notifications/read-all:
+    post:
+      tags: [Notifications & Reminders]
+      summary: Mark all unread notifications for the caller as read
+      responses:
+        '200':
+          description: Updated count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAllReadResponse'
+
+  /groups/{groupId}/expenses/{expenseId}/remind:
+    post:
+      tags: [Notifications & Reminders]
+      summary: Send live net-balance DEBT_REMINDER notifications (daily dedup per recipient timezone)
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: expenseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendDebtReminderRequest'
+      responses:
+        '200':
+          description: Reminder summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebtReminderResultResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /reports/personal/cashflow:
+    get:
+      tags: [Reports & Exports]
+      summary: Personal cashflow breakdown & daily series (strictly scope=PERSONAL, segregated by currency)
+      parameters:
+        - name: fromDate
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: currencyCode
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/CurrencyCode' }
+      responses:
+        '200':
+          description: Cashflow report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalCashflowReportResponse'
+
+  /reports/personal/mom:
+    get:
+      tags: [Reports & Exports]
+      summary: Month-over-month personal comparison (returns JSON null growth rate when prior month = 0)
+      parameters:
+        - name: month
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\d{4}-\d{2}$', example: '2026-10' }
+        - name: currencyCode
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/CurrencyCode' }
+      responses:
+        '200':
+          description: MoM comparison report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalMomComparisonResponse'
+
+  /reports/groups/{groupId}/summary:
+    get:
+      tags: [Reports & Exports]
+      summary: Group expense, shared fund, settlement, and live net balance summary
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: fromDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Group summary report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupExpenseSummaryReportResponse'
+
+  /reports/personal/export:
+    get:
+      tags: [Reports & Exports]
+      summary: Export personal cashflow report as binary PDF or XLSX
+      parameters:
+        - name: fromDate
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: currencyCode
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/CurrencyCode' }
+        - name: format
+          in: query
+          schema: { $ref: '#/components/schemas/ReportExportFormat' }
+      responses:
+        '200':
+          description: "Binary `.pdf` or `.xlsx` attachment (`Cache-Control: no-store`)"
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+
+  /reports/groups/{groupId}/export:
+    get:
+      tags: [Reports & Exports]
+      summary: Export group summary report as binary PDF or XLSX
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: fromDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: format
+          in: query
+          schema: { $ref: '#/components/schemas/ReportExportFormat' }
+      responses:
+        '200':
+          description: "Binary `.pdf` or `.xlsx` attachment (`Cache-Control: no-store`)"
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+
+  /admin/users:
+    get:
+      tags: [System Administration]
+      summary: Search and paginate platform users (ROLE_ADMIN required)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, LOCKED] }
+        - name: role
+          in: query
+          schema: { type: string, enum: [USER, ADMIN] }
+        - name: query
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Paginated admin user list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPageResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users/{userId}/lock:
+    post:
+      tags: [System Administration]
+      summary: Lock user, revoke all active sessions immediately, and log USER_LOCK audit entry
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockUserRequest'
+      responses:
+        '200':
+          description: User locked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/users/{userId}/unlock:
+    post:
+      tags: [System Administration]
+      summary: Unlock user without resurrecting previously revoked sessions
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnlockUserRequest'
+      responses:
+        '200':
+          description: User unlocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserResponse'
+
+  /admin/categories:
+    get:
+      tags: [System Administration]
+      summary: List all system categories (including archived)
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/CategoryType' }
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Category list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminCategoryResponse'
+    post:
+      tags: [System Administration]
+      summary: Create a system category and write CATEGORY_CREATE audit log
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAdminCategoryRequest'
+      responses:
+        '201':
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCategoryResponse'
+
+  /admin/categories/{categoryId}:
+    patch:
+      tags: [System Administration]
+      summary: Update system category name/icon/color (@Version guarded) and write CATEGORY_UPDATE audit log
+      parameters:
+        - $ref: '#/components/parameters/CategoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAdminCategoryRequest'
+      responses:
+        '200':
+          description: Category updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCategoryResponse'
+
+  /admin/categories/{categoryId}/archive:
+    post:
+      tags: [System Administration]
+      summary: Archive a category without breaking historical transaction/budget references
+      parameters:
+        - $ref: '#/components/parameters/CategoryId'
+      responses:
+        '200':
+          description: Category archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCategoryResponse'
+
+  /admin/categories/{categoryId}/restore:
+    post:
+      tags: [System Administration]
+      summary: Restore an archived category
+      parameters:
+        - $ref: '#/components/parameters/CategoryId'
+      responses:
+        '200':
+          description: Category restored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCategoryResponse'
+
+  /admin/telemetry:
+    get:
+      tags: [System Administration]
+      summary: Get non-private aggregate system counts
+      responses:
+        '200':
+          description: System telemetry counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTelemetryResponse'
+
+  /admin/audit-logs:
+    get:
+      tags: [System Administration]
+      summary: Filter and paginate immutable admin audit logs
+      parameters:
+        - name: action
+          in: query
+          schema:
+            type: string
+            enum: [USER_LOCK, USER_UNLOCK, CATEGORY_CREATE, CATEGORY_UPDATE, CATEGORY_ARCHIVE, CATEGORY_RESTORE]
+        - name: adminUserId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: targetUserId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: categoryId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Paginated audit logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminAuditLogPageResponse'
+
+  /ai/analyses:
+    get:
+      tags: [AI Financial Advisor]
+      summary: List caller's AI analyses ordered by analysis_month DESC
+      responses:
+        '200':
+          description: Analysis list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AiAnalysisResponse'
+    post:
+      tags: [AI Financial Advisor]
+      summary: Return cached analysis or generate/regenerate via FastAPI + BASIC fallback (5/day Redis quota)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateAiAnalysisRequest'
+      responses:
+        '200':
+          description: Cached or generated analysis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiAnalysisResponse'
+        '422':
+          description: Zero prior-month personal/group financial activity (`INSUFFICIENT_FINANCIAL_DATA`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '429':
+          description: Daily limit (5) reached (`AI_RATE_LIMIT_EXCEEDED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: Redis rate limiter unavailable (`AI_RATE_LIMIT_UNAVAILABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+
+  /ai/analyses/{month}:
+    get:
+      tags: [AI Financial Advisor]
+      summary: Get cached AI analysis for a planning month (`YYYY-MM`)
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema: { type: string, pattern: '^\d{4}-\d{2}$', example: '2026-11' }
+      responses:
+        '200':
+          description: Found analysis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiAnalysisResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /ai/analyses/{analysisId}/apply:
+    post:
+      tags: [AI Financial Advisor]
+      summary: Selectively apply edited MONTHLY budget suggestions atomically with version/idempotency checks
+      parameters:
+        - name: analysisId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyAiBudgetsRequest'
+      responses:
+        '200':
+          description: Updated analysis including new `applicationHistory` entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiAnalysisResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Requires `overIncomeConfirmed=true` (`OVER_INCOME_CONFIRMATION_REQUIRED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    WalletId:
+      name: walletId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TransactionId:
+      name: transactionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AttachmentId:
+      name: attachmentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BudgetId:
+      name: budgetId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    GoalId:
+      name: goalId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, default: 0, minimum: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, default: 20, minimum: 1 }
+
+  responses:
+    BadRequest:
+      description: Validation or malformed payload error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    Unauthorized:
+      description: Missing, invalid, expired, or blacklisted Bearer JWT
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    Forbidden:
+      description: Insufficient role or locked account
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    Conflict:
+      description: Version conflict, duplicate resource, idempotency mismatch, or state constraint
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    Unprocessable:
+      description: Business rule violation (insufficient balance/reserve, scale error, or confirmation required)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [code, message, traceId]
+      properties:
+        code: { type: string, example: "SAVINGS_RESERVE_EXCEEDED" }
+        message: { type: string }
+        fieldErrors:
+          type: object
+          additionalProperties: { type: string }
+          nullable: true
+        traceId: { type: string }
+
+    CurrencyCode: { type: string, enum: [VND, USD] }
+    WalletType: { type: string, enum: [CASH, BANK, CREDIT_CARD, E_WALLET] }
+    TransactionType: { type: string, enum: [INCOME, EXPENSE] }
+    TransactionScope: { type: string, enum: [PERSONAL, GROUP_MOVEMENT] }
+    BudgetPeriodType: { type: string, enum: [WEEKLY, MONTHLY] }
+    SavingsContributionType: { type: string, enum: [ALLOCATE, RELEASE] }
+    CategoryType: { type: string, enum: [INCOME, EXPENSE] }
+    ReportExportFormat: { type: string, enum: [PDF, XLSX] }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+        rememberMe: { type: boolean, nullable: true }
+        deviceLabel: { type: string, nullable: true }
+        clientType: { type: string, enum: [MOBILE, ADMIN_WEB], nullable: true }
+
+    TokenPair:
+      type: object
+      properties:
+        tokenType: { type: string, example: "Bearer" }
+        accessToken: { type: string }
+        expiresIn: { type: integer, format: int64 }
+        refreshToken: { type: string }
+        refreshExpiresAt: { type: string, format: date-time }
+
+    SessionSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        clientType: { type: string, enum: [MOBILE, ADMIN_WEB] }
+        deviceLabel: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+        expiresAt: { type: string, format: date-time }
+        current: { type: boolean }
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { type: string }
+
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+
+    ForgotPasswordResponse:
+      type: object
+      properties:
+        message: { type: string }
+
+    ResetPasswordRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token: { type: string }
+        newPassword: { type: string }
+
+    UserProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+        phoneNumber: { type: string, nullable: true }
+        version: { type: integer, format: int64 }
+        defaultCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        timeZone: { type: string, example: "Asia/Ho_Chi_Minh" }
+        avatarKey: { type: string, nullable: true }
+        role: { type: string, enum: [USER, ADMIN] }
+
+    UpdateProfileRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, format: int64 }
+        displayName: { type: string }
+        phoneNumber: { type: string, nullable: true }
+        defaultCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        timeZone: { type: string }
+        avatarKey: { type: string, nullable: true }
+
+    CreateWalletRequest:
+      type: object
+      required: [name, type, currencyCode]
+      properties:
+        name: { type: string, maxLength: 100 }
+        type: { $ref: '#/components/schemas/WalletType' }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        openingBalance: { type: number, nullable: true }
+        colorKey: { type: string, maxLength: 30, nullable: true }
+
+    UpdateWalletRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, format: int64 }
+        name: { type: string, maxLength: 100, nullable: true }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        openingBalance: { type: number, nullable: true }
+        colorKey: { type: string, maxLength: 30, nullable: true }
+
+    WalletResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/WalletType' }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        openingBalance: { type: string }
+        currentBalance: { type: string }
+        reservedBalance: { type: string }
+        availableBalance: { type: string }
+        colorKey: { type: string }
+        archived: { type: boolean }
+        archivedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+
+    WalletOverviewResponse:
+      type: object
+      properties:
+        wallets:
+          type: array
+          items: { $ref: '#/components/schemas/WalletResponse' }
+        netWorthByCurrency:
+          type: object
+          additionalProperties: { type: string }
+
+    AddAttachmentRequest:
+      type: object
+      required: [storageKey, originalName, contentType, sizeBytes]
+      properties:
+        storageKey: { type: string, maxLength: 512 }
+        originalName: { type: string, maxLength: 255 }
+        contentType: { type: string, maxLength: 100 }
+        sizeBytes: { type: integer, format: int64, minimum: 1 }
+        sortOrder: { type: integer, minimum: 0, nullable: true }
+
+    AttachmentResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        storageKey: { type: string }
+        originalName: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        sortOrder: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    CreateTransactionRequest:
+      type: object
+      required: [requestId, walletId, type, amount, transactionDate]
+      properties:
+        requestId: { type: string, format: uuid }
+        walletId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid, nullable: true }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        scope: { $ref: '#/components/schemas/TransactionScope' }
+        amount: { type: number, exclusiveMinimum: 0 }
+        transactionDate: { type: string, format: date }
+        title: { type: string, maxLength: 200, nullable: true }
+        note: { type: string, maxLength: 2000, nullable: true }
+        groupExpenseId: { type: string, format: uuid, nullable: true }
+        settlementId: { type: string, format: uuid, nullable: true }
+        groupFundEntryId: { type: string, format: uuid, nullable: true }
+
+    UpdateTransactionRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, format: int64 }
+        walletId: { type: string, format: uuid, nullable: true }
+        categoryId: { type: string, format: uuid, nullable: true }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        amount: { type: number, nullable: true }
+        transactionDate: { type: string, format: date, nullable: true }
+        title: { type: string, maxLength: 200, nullable: true }
+        note: { type: string, maxLength: 2000, nullable: true }
+
+    TransactionResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        walletId: { type: string, format: uuid }
+        walletName: { type: string }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        categoryId: { type: string, format: uuid, nullable: true }
+        categoryName: { type: string, nullable: true }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        scope: { $ref: '#/components/schemas/TransactionScope' }
+        amount: { type: string }
+        transactionDate: { type: string, format: date }
+        title: { type: string }
+        note: { type: string, nullable: true }
+        groupExpenseId: { type: string, format: uuid, nullable: true }
+        settlementId: { type: string, format: uuid, nullable: true }
+        groupFundEntryId: { type: string, format: uuid, nullable: true }
+        deleted: { type: boolean }
+        deletedAt: { type: string, format: date-time, nullable: true }
+        undoExpiresAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer, format: int64 }
+        requestId: { type: string, format: uuid }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/AttachmentResponse' }
+        createdAt: { type: string, format: date-time }
+
+    TransactionPageResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/TransactionResponse' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    CreateTransferRequest:
+      type: object
+      required: [requestId, fromWalletId, toWalletId, amount, transferDate]
+      properties:
+        requestId: { type: string, format: uuid }
+        fromWalletId: { type: string, format: uuid }
+        toWalletId: { type: string, format: uuid }
+        amount: { type: number, exclusiveMinimum: 0 }
+        transferDate: { type: string, format: date }
+        note: { type: string, maxLength: 2000, nullable: true }
+
+    TransferResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fromWalletId: { type: string, format: uuid }
+        fromWalletName: { type: string }
+        toWalletId: { type: string, format: uuid }
+        toWalletName: { type: string }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        amount: { type: string }
+        transferDate: { type: string, format: date }
+        note: { type: string, nullable: true }
+        requestId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+
+    CreateBudgetRequest:
+      type: object
+      required: [categoryId, currencyCode, periodType, referenceDate, limitAmount]
+      properties:
+        categoryId: { type: string, format: uuid }
+        title: { type: string, maxLength: 150, nullable: true }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        periodType: { $ref: '#/components/schemas/BudgetPeriodType' }
+        referenceDate: { type: string, format: date }
+        limitAmount: { type: number, exclusiveMinimum: 0 }
+
+    UpdateBudgetRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, format: int64 }
+        title: { type: string, maxLength: 150, nullable: true }
+        limitAmount: { type: number, exclusiveMinimum: 0, nullable: true }
+
+    BudgetResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        categoryName: { type: string }
+        title: { type: string }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        periodType: { $ref: '#/components/schemas/BudgetPeriodType' }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        limitAmount: { type: string }
+        spentAmount: { type: string }
+        remainingAmount: { type: string }
+        usagePercent: { type: string }
+        alertLevel: { type: string, enum: [OK, WARNING, EXCEEDED] }
+        archived: { type: boolean }
+        archivedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+
+    CreateSavingsGoalRequest:
+      type: object
+      required: [name, currencyCode, targetAmount, startDate]
+      properties:
+        name: { type: string, maxLength: 150 }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        targetAmount: { type: number, exclusiveMinimum: 0 }
+        startDate: { type: string, format: date }
+        targetDate: { type: string, format: date, nullable: true }
+        note: { type: string, maxLength: 2000, nullable: true }
+
+    UpdateSavingsGoalRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, format: int64 }
+        name: { type: string, maxLength: 150, nullable: true }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        targetAmount: { type: number, exclusiveMinimum: 0, nullable: true }
+        startDate: { type: string, format: date, nullable: true }
+        targetDate: { type: string, format: date, nullable: true }
+        clearTargetDate: { type: boolean, nullable: true }
+        note: { type: string, maxLength: 2000, nullable: true }
+
+    CreateSavingsContributionRequest:
+      type: object
+      required: [requestId, walletId, type, amount, entryDate]
+      properties:
+        requestId: { type: string, format: uuid }
+        walletId: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/SavingsContributionType' }
+        amount: { type: number, exclusiveMinimum: 0 }
+        entryDate: { type: string, format: date }
+        note: { type: string, maxLength: 2000, nullable: true }
+
+    WalletSavingsAllocation:
+      type: object
+      properties:
+        walletId: { type: string, format: uuid }
+        walletName: { type: string }
+        walletArchived: { type: boolean }
+        reservedAmount: { type: string }
+
+    SavingsContributionResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        goalId: { type: string, format: uuid }
+        walletId: { type: string, format: uuid }
+        walletName: { type: string }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        type: { $ref: '#/components/schemas/SavingsContributionType' }
+        amount: { type: string }
+        entryDate: { type: string, format: date }
+        note: { type: string, nullable: true }
+        requestId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+
+    SavingsGoalResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        targetAmount: { type: string }
+        savedAmount: { type: string }
+        remainingAmount: { type: string }
+        progressPercent: { type: string }
+        completed: { type: boolean }
+        startDate: { type: string, format: date }
+        targetDate: { type: string, format: date, nullable: true }
+        note: { type: string, nullable: true }
+        archived: { type: boolean }
+        archivedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+
+    SavingsGoalDetailResponse:
+      type: object
+      properties:
+        goal: { $ref: '#/components/schemas/SavingsGoalResponse' }
+        walletAllocations:
+          type: array
+          items: { $ref: '#/components/schemas/WalletSavingsAllocation' }
+        contributions:
+          type: array
+          items: { $ref: '#/components/schemas/SavingsContributionResponse' }
+
+    NotificationResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [BUDGET_80, BUDGET_100, DEBT_REMINDER, SETTLEMENT_RECORDED, AI_READY, SYSTEM] }
+        title: { type: string }
+        body: { type: string }
+        budgetId: { type: string, format: uuid, nullable: true }
+        groupExpenseId: { type: string, format: uuid, nullable: true }
+        settlementId: { type: string, format: uuid, nullable: true }
+        aiAnalysisId: { type: string, format: uuid, nullable: true }
+        dedupKey: { type: string }
+        read: { type: boolean }
+        readAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    NotificationPageResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationResponse' }
+        unreadCount: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    MarkAllReadResponse:
+      type: object
+      properties:
+        updatedCount: { type: integer }
+
+    SendDebtReminderRequest:
+      type: object
+      properties:
+        targetMemberId: { type: string, format: uuid, nullable: true }
+
+    DebtReminderResultResponse:
+      type: object
+      properties:
+        sentCount: { type: integer }
+        skippedAlreadySentCount: { type: integer }
+        notifications:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationResponse' }
+
+    CategoryBreakdownItem:
+      type: object
+      properties:
+        categoryId: { type: string, format: uuid }
+        categoryName: { type: string }
+        colorKey: { type: string }
+        iconKey: { type: string }
+        amount: { type: string }
+        sharePercent: { type: string }
+        transactionCount: { type: integer, format: int64 }
+
+    DailyCashflowPoint:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        income: { type: string }
+        expense: { type: string }
+        net: { type: string }
+
+    CurrencyCashflowReport:
+      type: object
+      properties:
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        totalIncome: { type: string }
+        totalExpense: { type: string }
+        netCashflow: { type: string }
+        transactionCount: { type: integer, format: int64 }
+        expenseByCategory:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryBreakdownItem' }
+        incomeByCategory:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryBreakdownItem' }
+        dailySeries:
+          type: array
+          items: { $ref: '#/components/schemas/DailyCashflowPoint' }
+
+    PersonalCashflowReportResponse:
+      type: object
+      properties:
+        fromDate: { type: string, format: date }
+        toDate: { type: string, format: date }
+        currencies:
+          type: array
+          items: { $ref: '#/components/schemas/CurrencyCashflowReport' }
+
+    CategoryMomComparison:
+      type: object
+      properties:
+        categoryId: { type: string, format: uuid }
+        categoryName: { type: string }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        currentAmount: { type: string }
+        previousAmount: { type: string }
+        delta: { type: string }
+        growthPercent: { type: string, nullable: true }
+
+    PersonalMomComparisonResponse:
+      type: object
+      properties:
+        month: { type: string }
+        previousMonth: { type: string }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        currentIncome: { type: string }
+        previousIncome: { type: string }
+        incomeDelta: { type: string }
+        incomeGrowthPercent: { type: string, nullable: true }
+        currentExpense: { type: string }
+        previousExpense: { type: string }
+        expenseDelta: { type: string }
+        expenseGrowthPercent: { type: string, nullable: true }
+        currentNet: { type: string }
+        previousNet: { type: string }
+        netDelta: { type: string }
+        categoryComparisons:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryMomComparison' }
+
+    GroupMemberReportItem:
+      type: object
+      properties:
+        memberId: { type: string, format: uuid }
+        displayName: { type: string }
+        status: { type: string, enum: [ACTIVE, LEFT] }
+        guest: { type: boolean }
+        paidOutOfPocket: { type: string }
+        totalShare: { type: string }
+        fundContributed: { type: string }
+        fundRefunded: { type: string }
+        settlementsPaid: { type: string }
+        settlementsReceived: { type: string }
+        currentNetBalance: { type: string }
+
+    GroupExpenseSummaryReportResponse:
+      type: object
+      properties:
+        groupId: { type: string, format: uuid }
+        groupName: { type: string }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        fromDate: { type: string, format: date, nullable: true }
+        toDate: { type: string, format: date, nullable: true }
+        totalExpenses: { type: string }
+        membersFundedTotal: { type: string }
+        groupFundTotal: { type: string }
+        expenseCount: { type: integer, format: int64 }
+        totalFundContributions: { type: string }
+        totalFundRefunds: { type: string }
+        currentFundBalance: { type: string }
+        totalSettlementsRecorded: { type: string }
+        settlementCount: { type: integer, format: int64 }
+        byCategory:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryBreakdownItem' }
+        byMember:
+          type: array
+          items: { $ref: '#/components/schemas/GroupMemberReportItem' }
+
+    AdminUserResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+        role: { type: string, enum: [USER, ADMIN] }
+        status: { type: string, enum: [ACTIVE, LOCKED] }
+        lockedAt: { type: string, format: date-time, nullable: true }
+        lockReason: { type: string, nullable: true }
+        defaultCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        createdAt: { type: string, format: date-time }
+
+    AdminUserPageResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUserResponse' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    LockUserRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 500 }
+
+    UnlockUserRequest:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 500, nullable: true }
+
+    AdminCategoryResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/CategoryType' }
+        iconKey: { type: string }
+        colorKey: { type: string }
+        archived: { type: boolean }
+        archivedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+
+    CreateAdminCategoryRequest:
+      type: object
+      required: [name, type]
+      properties:
+        name: { type: string, maxLength: 100 }
+        type: { $ref: '#/components/schemas/CategoryType' }
+        iconKey: { type: string, maxLength: 50, nullable: true }
+        colorKey: { type: string, maxLength: 30, nullable: true }
+
+    UpdateAdminCategoryRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, format: int64 }
+        name: { type: string, maxLength: 100, nullable: true }
+        iconKey: { type: string, maxLength: 50, nullable: true }
+        colorKey: { type: string, maxLength: 30, nullable: true }
+
+    AdminAuditLogResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        adminUserId: { type: string, format: uuid }
+        adminEmail: { type: string }
+        action: { type: string }
+        targetUserId: { type: string, format: uuid, nullable: true }
+        targetUserEmail: { type: string, nullable: true }
+        categoryId: { type: string, format: uuid, nullable: true }
+        categoryName: { type: string, nullable: true }
+        reason: { type: string, nullable: true }
+        beforeData: { type: object, nullable: true, additionalProperties: true }
+        afterData: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+
+    AdminAuditLogPageResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/AdminAuditLogResponse' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    AdminTelemetryResponse:
+      type: object
+      properties:
+        totalUsers: { type: integer, format: int64 }
+        activeUsers: { type: integer, format: int64 }
+        lockedUsers: { type: integer, format: int64 }
+        adminUsers: { type: integer, format: int64 }
+        activeSessions: { type: integer, format: int64 }
+        totalCategories: { type: integer, format: int64 }
+        activeCategories: { type: integer, format: int64 }
+        archivedCategories: { type: integer, format: int64 }
+        totalPersonalWallets: { type: integer, format: int64 }
+        activePersonalTransactions: { type: integer, format: int64 }
+        totalGroups: { type: integer, format: int64 }
+        activeGroups: { type: integer, format: int64 }
+        totalGroupExpenses: { type: integer, format: int64 }
+        totalSettlements: { type: integer, format: int64 }
+        totalBudgets: { type: integer, format: int64 }
+        totalSavingsGoals: { type: integer, format: int64 }
+
+    GenerateAiAnalysisRequest:
+      type: object
+      required: [month]
+      properties:
+        month: { type: string, pattern: '^\d{4}-\d{2}$', example: '2026-11' }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        regenerate: { type: boolean, default: false }
+
+    BudgetApplyItem:
+      type: object
+      required: [categoryId, limitAmount]
+      properties:
+        categoryId: { type: string, format: uuid }
+        limitAmount: { type: number, exclusiveMinimum: 0 }
+        expectedBudgetVersion: { type: integer, format: int64, nullable: true }
+
+    ApplyAiBudgetsRequest:
+      type: object
+      required: [requestId, analysisVersion, generationNumber, items]
+      properties:
+        requestId: { type: string, format: uuid }
+        analysisVersion: { type: integer, format: int64 }
+        generationNumber: { type: integer }
+        overIncomeConfirmed: { type: boolean, default: false }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/BudgetApplyItem' }
+
+    AiAnalysisResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        analysisMonth: { type: string }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        source: { type: string, enum: [AI, BASIC] }
+        generationNumber: { type: integer }
+        schemaVersion: { type: integer }
+        limitedHistory: { type: boolean }
+        baselineMonthCount: { type: integer }
+        generatedAt: { type: string, format: date-time }
+        inputSnapshot: { type: object, additionalProperties: true }
+        result: { type: object, additionalProperties: true }
+        applicationHistory:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        version: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }

@@ -1,0 +1,339 @@
+openapi: 3.0.3
+info:
+  title: FinSync AI Financial Advisor Microservice API
+  version: 1.0.0
+  description: |
+    > *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Nguyen Le Duc Nhat (24120403)*
+
+    Internal Python FastAPI + Google Gemini microservice contract consumed by the Spring Boot
+    Backend (`HttpAiAdvisoryClient.java` in Milestone M7).
+
+    **Supersedes**: Legacy PA3 draft endpoints in `specs/001-finsync-core-system/contracts/ai-service-api.yaml`
+    for the live AI Financial Advisor bridge (`POST /api/v1/advisory/analyze`).
+
+    **BR-AI-01 PII Zero-Leakage Guarantee**:
+    - Backend strips all user-entered names, emails, category names, goal names, group names,
+      transaction titles/notes, attachment keys, and internal UUIDs before calling this service.
+    - Categories are mapped to sequential aliases (`CAT_1`, `CAT_2`, ...) and Savings Goals to
+      (`GOAL_1`, `GOAL_2`, ...).
+    - Backend maps validated aliases back to PostgreSQL UUIDs after strict validation.
+
+    **Backend Resilience & Validation Rules**:
+    - Timeout: `30s` (`finsync.ai.timeout-seconds`, default `30`), Max retries: `1` (`finsync.ai.max-retries`, default `1`).
+    - Any non-2xx HTTP status, timeout, unknown alias, duplicate `budget_suggestions` alias,
+      non-`EXPENSE` category in `budget_suggestions`, invalid `goal_assessments[].status`,
+      negative or invalid currency scale (`VND` scale `0`, `USD` scale `<= 2`), or
+      `sum(suggested_limit) + savings_reserve > income_baseline` (when `income_baseline > 0`)
+      triggers an automatic fallback to `AiAdvisoryEngine.buildBasicResult` (`source = BASIC`).
+
+servers:
+  - url: http://ai-service:8001
+    description: Docker Compose internal network (`AI_SERVICE_URL=http://ai-service:8001`)
+  - url: http://localhost:8001
+    description: Local development server
+
+security:
+  - InternalTokenAuth: []
+
+paths:
+  /health:
+    get:
+      summary: Service readiness probe for Docker Compose healthcheck
+      security: []
+      responses:
+        '200':
+          description: AI microservice is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /api/v1/advisory/analyze:
+    post:
+      summary: Generate PII-free monthly spending analysis, anomaly detection, budget suggestions, and goal assessments
+      description: |
+        Called by Spring Boot `HttpAiAdvisoryClient.analyze(Map<String, Object>)`.
+        Must return strictly structured JSON conforming to `AiAdvisoryExternalResponse`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiAdvisoryExternalRequest'
+            example:
+              schema_version: 1
+              analysis_month: "2026-11"
+              period_start: "2026-10-01"
+              period_end: "2026-10-31"
+              currency_code: "VND"
+              baseline_month_count: 3
+              limited_history: false
+              income_baseline: "15000000.00"
+              categories:
+                - category_alias: "CAT_1"
+                  type: "INCOME"
+                  personal_income: "15000000.00"
+                  personal_spending: "0.00"
+                  group_spending: "0.00"
+                  personal_budget_limit: null
+                  baseline_average: "15000000.00"
+                - category_alias: "CAT_2"
+                  type: "EXPENSE"
+                  personal_income: "0.00"
+                  personal_spending: "3800000.00"
+                  group_spending: "650000.00"
+                  personal_budget_limit: "3000000.00"
+                  baseline_average: "2500000.00"
+                - category_alias: "CAT_3"
+                  type: "EXPENSE"
+                  personal_income: "0.00"
+                  personal_spending: "1200000.00"
+                  group_spending: "0.00"
+                  personal_budget_limit: "1500000.00"
+                  baseline_average: "1150000.00"
+              goals:
+                - goal_alias: "GOAL_1"
+                  target_amount: "20000000.00"
+                  saved_amount: "8500000.00"
+                  has_deadline: true
+                  days_until_target: 180
+      responses:
+        '200':
+          description: Validated AI advisory output using aliases only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiAdvisoryExternalResponse'
+              example:
+                summary: "Personal spending in CAT_2 rose 52% above your 3-month baseline and exceeded your budget."
+                anomalies:
+                  - category_alias: "CAT_2"
+                    explanation: "Spending reached 3,800,000 VND against a 2,500,000 VND baseline and 3,000,000 VND budget."
+                    personal_spending: "3800000.00"
+                    group_spending: "650000.00"
+                    baseline_average: "2500000.00"
+                    reason_code: "OVER_BUDGET"
+                budget_suggestions:
+                  - category_alias: "CAT_2"
+                    suggested_limit: "2800000.00"
+                    explanation: "Trim discretionary spending closer to your 3-month average."
+                  - category_alias: "CAT_3"
+                    suggested_limit: "1200000.00"
+                    explanation: "Maintain stable spending below current budget."
+                savings_reserve: "3000000.00"
+                goal_assessments:
+                  - goal_alias: "GOAL_1"
+                    status: "ON_TRACK"
+                    explanation: "Continuing 3,000,000 VND/month allocation keeps you on schedule."
+        '401':
+          description: Missing or invalid X-Internal-Token when internal auth is enabled
+        '422':
+          description: Malformed input payload
+        '503':
+          description: Upstream Gemini API unavailable or timed out (triggers Backend BASIC fallback)
+
+components:
+  securitySchemes:
+    InternalTokenAuth:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+      description: Optional shared internal token configured via `AI_SERVICE_TOKEN`
+
+  schemas:
+    CategoryMetricPayload:
+      type: object
+      required:
+        - category_alias
+        - type
+        - personal_income
+        - personal_spending
+        - group_spending
+        - baseline_average
+      properties:
+        category_alias:
+          type: string
+          pattern: '^CAT_[1-9][0-9]*$'
+          example: "CAT_1"
+        type:
+          type: string
+          enum: [INCOME, EXPENSE]
+        personal_income:
+          type: string
+          description: Non-negative decimal string formatted to 2 decimal places
+          example: "0.00"
+        personal_spending:
+          type: string
+          example: "3800000.00"
+        group_spending:
+          type: string
+          example: "650000.00"
+        personal_budget_limit:
+          type: string
+          nullable: true
+          example: "3000000.00"
+        baseline_average:
+          type: string
+          example: "2500000.00"
+
+    GoalMetricPayload:
+      type: object
+      required:
+        - goal_alias
+        - target_amount
+        - saved_amount
+        - has_deadline
+      properties:
+        goal_alias:
+          type: string
+          pattern: '^GOAL_[1-9][0-9]*$'
+          example: "GOAL_1"
+        target_amount:
+          type: string
+          example: "20000000.00"
+        saved_amount:
+          type: string
+          example: "8500000.00"
+        has_deadline:
+          type: boolean
+        days_until_target:
+          type: integer
+          nullable: true
+          description: Signed days from analysis_month to target_date (null when has_deadline=false)
+          example: 180
+
+    AiAdvisoryExternalRequest:
+      type: object
+      required:
+        - schema_version
+        - analysis_month
+        - period_start
+        - period_end
+        - currency_code
+        - baseline_month_count
+        - limited_history
+        - income_baseline
+        - categories
+        - goals
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        analysis_month:
+          type: string
+          pattern: '^\d{4}-\d{2}$'
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        currency_code:
+          type: string
+          enum: [VND, USD]
+        baseline_month_count:
+          type: integer
+          minimum: 0
+          maximum: 3
+        limited_history:
+          type: boolean
+        income_baseline:
+          type: string
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryMetricPayload'
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoalMetricPayload'
+
+    AnomalyOutput:
+      type: object
+      required:
+        - category_alias
+        - explanation
+        - personal_spending
+        - group_spending
+        - baseline_average
+        - reason_code
+      properties:
+        category_alias:
+          type: string
+        explanation:
+          type: string
+          minLength: 1
+        personal_spending:
+          type: string
+        group_spending:
+          type: string
+        baseline_average:
+          type: string
+        reason_code:
+          type: string
+          description: Recommended codes include OVER_BUDGET, BASELINE_SPIKE, HIGH_GROUP_SHARE
+
+    BudgetSuggestionOutput:
+      type: object
+      required:
+        - category_alias
+        - suggested_limit
+        - explanation
+      properties:
+        category_alias:
+          type: string
+          description: Must reference a unique EXPENSE category alias from the request
+        suggested_limit:
+          type: string
+        explanation:
+          type: string
+          minLength: 1
+
+    GoalAssessmentOutput:
+      type: object
+      required:
+        - goal_alias
+        - status
+        - explanation
+      properties:
+        goal_alias:
+          type: string
+        status:
+          type: string
+          enum: [ON_TRACK, SLIGHTLY_BEHIND, BEHIND, NO_DEADLINE]
+        explanation:
+          type: string
+          minLength: 1
+
+    AiAdvisoryExternalResponse:
+      type: object
+      required:
+        - summary
+        - anomalies
+        - budget_suggestions
+        - goal_assessments
+      properties:
+        summary:
+          type: string
+          minLength: 1
+        anomalies:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnomalyOutput'
+        budget_suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetSuggestionOutput'
+        savings_reserve:
+          type: string
+          nullable: true
+          description: Optional recommended monthly reserve; sum(budget_suggestions) + savings_reserve <= income_baseline when income_baseline > 0
+        goal_assessments:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoalAssessmentOutput'
