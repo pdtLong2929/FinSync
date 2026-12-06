@@ -9,12 +9,17 @@ import com.finsync.dto.AdminDtos.CreateAdminCategoryRequest;
 import com.finsync.dto.AdminDtos.LockUserRequest;
 import com.finsync.dto.AdminDtos.UnlockUserRequest;
 import com.finsync.dto.AdminDtos.UpdateAdminCategoryRequest;
+import com.finsync.dto.ExchangeRateDtos.ExchangeRateOverviewResponse;
+import com.finsync.dto.ExchangeRateDtos.ExchangeRateResponse;
+import com.finsync.dto.ExchangeRateDtos.UpdateExchangeRateRequest;
 import com.finsync.entity.enums.AdminAuditAction;
 import com.finsync.entity.enums.CategoryType;
+import com.finsync.entity.enums.CurrencyCode;
 import com.finsync.entity.enums.UserRole;
 import com.finsync.entity.enums.UserStatus;
 import com.finsync.security.SessionPrincipal;
 import com.finsync.service.AdminService;
+import com.finsync.service.ExchangeRateService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,6 +35,7 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService admin;
+    private final ExchangeRateService exchangeRates;
 
     @GetMapping("/users")
     public AdminUserPageResponse listUsers(
@@ -120,5 +126,31 @@ public class AdminController {
             @RequestParam(defaultValue = "20") int size
     ) {
         return admin.listAuditLogs(principal, action, adminUserId, targetUserId, categoryId, page, size);
+    }
+
+    @GetMapping("/exchange-rates")
+    public ExchangeRateOverviewResponse listExchangeRates(
+            @AuthenticationPrincipal SessionPrincipal principal,
+            @RequestParam(required = false) CurrencyCode baseCurrency,
+            @RequestParam(required = false) CurrencyCode targetCurrency
+    ) {
+        return exchangeRates.getAdminOverview(principal, baseCurrency, targetCurrency);
+    }
+
+    @PostMapping("/exchange-rates")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ExchangeRateResponse createExchangeRate(
+            @AuthenticationPrincipal SessionPrincipal principal,
+            @Valid @RequestBody UpdateExchangeRateRequest request
+    ) {
+        return exchangeRates.updateRate(principal, request);
+    }
+
+    @PutMapping("/exchange-rates")
+    public ExchangeRateResponse updateExchangeRate(
+            @AuthenticationPrincipal SessionPrincipal principal,
+            @Valid @RequestBody UpdateExchangeRateRequest request
+    ) {
+        return exchangeRates.updateRate(principal, request);
     }
 }

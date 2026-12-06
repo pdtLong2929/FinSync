@@ -197,4 +197,69 @@ class AdminApiTests {
         assertTrue(telemetry.body().get("activePersonalTransactions").longValue() >= 1);
         assertFalse(telemetry.body().toString().contains("Streaming"));
     }
+
+    @Test
+    void adminCanManageReferenceExchangeRatesWithAppendOnlyHistory() throws Exception {
+        Account admin = account("RateAdmin", "ADMIN_WEB");
+        Account user = account("RateUser", "MOBILE");
+
+        // Regular user can read seeded USD -> VND rate & reference conversion, but cannot access admin endpoints
+        Reply publicRates = call("GET", "/exchange-rates", null, user.accessToken());
+        assertEquals(200, publicRates.status(), publicRates.toString());
+        assertTrue(publicRates.body().toString().contains("25000.000000"));
+
+        Reply initialConvert = call("GET", "/exchange-rates/convert?from=USD&to=VND&amount=10", null, user.accessToken());
+        assertEquals(200, initialConvert.status(), initialConvert.toString());
+        assertEquals("250000.00", initialConvert.body().get("convertedAmount").stringValue());
+
+        assertEquals(403, call("GET", "/admin/exchange-rates", null, user.accessToken()).status());
+        assertEquals(403, call("POST", "/admin/exchange-rates",
+                Map.of("baseCurrency", "USD", "targetCurrency", "VND", "rate", 26000), user.accessToken()).status());
+
+        // Validation: negative rate or identical currencies rejected -> 400
+        assertEquals(400, call("POST", "/admin/exchange-rates",
+                Map.of("baseCurrency", "USD", "targetCurrency", "VND", "rate", 0), admin.accessToken()).status());
+        assertEquals(400, call("POST", "/admin/exchange-rates",
+                Map.of("baseCurrency", "USD", "targetCurrency", "USD", "rate", 1), admin.accessToken()).status());
+
+        // Admin updates rate via POST (201) and PUT (200) -> append-only history preserved
+        Reply postUpdate = call("POST", "/admin/exchange-rates", Map.of(
+                "baseCurrency", "USD",
+                "targetCurrency", "VND",
+                "rate", 25450,
+                "source", "VIETCOMBANK_REF",
+                "note", "Morning rate update"
+        ), admin.accessToken());
+        assertEquals(201, postUpdate.status(), postUpdate.toString());
+        assertEquals("25450.000000", postUpdate.body().get("rate").stringValue());
+
+        Reply putUpdate = call("PUT", "/admin/exchange-rates", Map.of(
+                "baseCurrency", "USD",
+                "targetCurrency", "VND",
+                "rate", 25500,
+                "source", "SBV_CENTRAL",
+                "note", "Afternoon rate update"
+        ), admin.accessToken());
+        assertEquals(200, putUpdate.status(), putUpdate.toString());
+        assertEquals("25500.000000", putUpdate.body().get("rate").stringValue());
+
+        Reply overview = call("GET", "/admin/exchange-rates?baseCurrency=USD&targetCurrency=VND", null, admin.accessToken());
+        assertEquals(200, overview.status(), overview.toString());
+        assertEquals("25500.000000", overview.body().get("currentRates").get(0).get("rate").stringValue());
+        String historyRaw = overview.body().get("history").toString();
+        assertTrue(overview.body().get("history").size() >= 3);
+        assertTrue(historyRaw.contains("25500.000000"));
+        assertTrue(historyRaw.contains("25450.000000"));
+        assertTrue(historyRaw.contains("25000.000000"));
+
+        // Reference conversion reflects latest rate (both USD -> VND and inverse VND -> USD)
+        Reply updatedConvert = call("GET", "/exchange-rates/convert?from=USD&to=VND&amount=10", null, user.accessToken());
+        assertEquals(200, updatedConvert.status());
+        assertEquals("255000.00", updatedConvert.body().get("convertedAmount").stringValue());
+        assertEquals("25500.000000", updatedConvert.body().get("appliedRate").stringValue());
+
+        Reply inverseConvert = call("GET", "/exchange-rates/convert?from=VND&to=USD&amount=255000", null, user.accessToken());
+        assertEquals(200, inverseConvert.status(), inverseConvert.toString());
+        assertEquals("10.00", inverseConvert.body().get("convertedAmount").stringValue());
+    }
 }

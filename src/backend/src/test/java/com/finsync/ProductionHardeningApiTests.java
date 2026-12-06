@@ -95,6 +95,8 @@ class ProductionHardeningApiTests {
                 "/api/v1/notifications",
                 "/api/v1/reports/personal/cashflow",
                 "/api/v1/admin/users",
+                "/api/v1/admin/exchange-rates",
+                "/api/v1/exchange-rates",
                 "/api/v1/ai/analyses"
         );
         for (String expected : expectedPaths) {
@@ -123,7 +125,8 @@ class ProductionHardeningApiTests {
                 "group_wallets", "group_fund_entries", "group_expenses",
                 "group_expense_splits", "settlements",
                 "budgets", "savings_goals", "savings_contributions",
-                "notifications", "ai_analyses", "admin_audit_logs"
+                "notifications", "ai_analyses", "admin_audit_logs",
+                "exchange_rates"
         );
         for (String table : expectedTwentyTwo) {
             assertTrue(tableSet.contains(table), "Missing database table: " + table);
