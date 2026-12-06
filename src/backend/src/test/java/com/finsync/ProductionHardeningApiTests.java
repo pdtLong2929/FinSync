@@ -1,5 +1,6 @@
 package com.finsync;
 
+import com.finsync.config.AdminBootstrapRunner;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +30,7 @@ class ProductionHardeningApiTests {
     @Value("${local.server.port}") int port;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired AdminBootstrapRunner adminBootstrapRunner;
 
     private final HttpClient http = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -247,5 +249,44 @@ class ProductionHardeningApiTests {
             assertEquals(1, allocStatuses.stream().filter(s -> s == 201).count(), allocStatuses.toString());
             assertEquals(1, allocStatuses.stream().filter(s -> s == 422).count(), allocStatuses.toString());
         }
+    }
+
+    @Test
+    void corsPreflightAllowsConfiguredAdminOriginAndRejectsUnknownOrigin() throws Exception {
+        HttpRequest allowedPreflight = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/admin/users"))
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .header("Origin", "http://localhost:5173")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "Authorization, Content-Type")
+                .build();
+        HttpResponse<String> allowedRes = http.send(allowedPreflight, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, allowedRes.statusCode());
+        assertEquals("http://localhost:5173",
+                allowedRes.headers().firstValue("Access-Control-Allow-Origin").orElse(null));
+
+        HttpRequest blockedPreflight = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/admin/users"))
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .header("Origin", "https://evil.example.com")
+                .header("Access-Control-Request-Method", "GET")
+                .build();
+        HttpResponse<String> blockedRes = http.send(blockedPreflight, HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, blockedRes.statusCode());
+        assertTrue(blockedRes.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
+    }
+
+    @Test
+    void adminBootstrapCreatesIdempotentAdminAccountForAdminWebLogin() throws Exception {
+        String email = "bootstrap-" + UUID.randomUUID() + "@finsync.local";
+        assertTrue(adminBootstrapRunner.bootstrapIfConfigured(email, PASSWORD, "PA5 Bootstrap Admin"));
+        assertFalse(adminBootstrapRunner.bootstrapIfConfigured(email, "Other-Password-999", "Should Not Overwrite"));
+
+        Reply login = call("POST", "/api/v1/auth/login",
+                Map.of("email", email, "password", PASSWORD, "clientType", "ADMIN_WEB"), null);
+        assertEquals(200, login.status(), login.toString());
+        String adminToken = login.body().get("accessToken").stringValue();
+
+        Reply telemetry = call("GET", "/api/v1/admin/telemetry", null, adminToken);
+        assertEquals(200, telemetry.status(), telemetry.toString());
+        assertTrue(telemetry.body().get("adminUsers").asLong() >= 1);
     }
 }
