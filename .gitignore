@@ -1,0 +1,34 @@
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Environment and secrets
+.env*
+*.pem
+*.key
+
+# Build outputs
+node_modules/
+**/build/
+**/dist/
+**/target/
+**/.gradle/
+**/__pycache__/
+**/.venv/
+*.egg-info/
+*.pyc
+*.log
+coverage/
+out/
+*.class
+*.iml
+*.jar
+!src/mobile/android/gradle/wrapper/gradle-wrapper.jar
+
+# Databases
+*.sqlite
+*.db
+*.db-journal

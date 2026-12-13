@@ -1,4 +1,2 @@
-com\finsync\AccountApiTests$Reply.class
-com\finsync\AccountPersistenceTests.class
-com\finsync\AccountApiTests$Account.class
-com\finsync\AccountApiTests.class
+com/finsync/groups/service/GroupServiceUnitTest.class
+com/finsync/groups/service/GroupServiceTest.class

@@ -1,0 +1,2390 @@
+openapi: 3.1.0
+info:
+  title: FinSync Client Finance API
+  version: 1.0.0
+  description: >-
+    Authenticated regular-user API for the FinSync client finance feature.
+    Email/password registration and login issue bearer tokens for the mobile
+    client. Administration, direct banking, and direct AI-provider access are
+    outside this contract.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development
+security:
+  - bearerAuth: []
+tags:
+  - name: Authentication
+  - name: Overview
+  - name: Wallets
+  - name: Categories
+  - name: Transactions
+  - name: Transfers
+  - name: Budgets
+  - name: Reports
+  - name: Groups
+  - name: Savings
+  - name: Analysis
+  - name: Notifications
+paths:
+  /auth/register:
+    post:
+      tags: [Authentication]
+      operationId: registerAccount
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account created and authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          description: An account already exists for this email.
+        default:
+          $ref: '#/components/responses/ApiError'
+  /auth/login:
+    post:
+      tags: [Authentication]
+      operationId: loginAccount
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated access token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Email or password is invalid.
+        default:
+          $ref: '#/components/responses/ApiError'
+  /overview:
+    get:
+      tags: [Overview]
+      operationId: getOverview
+      parameters:
+        - $ref: '#/components/parameters/PeriodStart'
+        - $ref: '#/components/parameters/PeriodEnd'
+      responses:
+        '200':
+          description: Authenticated user's overview, with balances grouped by currency.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /wallets:
+    get:
+      tags: [Wallets]
+      operationId: listWallets
+      parameters:
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Wallets owned by the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletList'
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Wallets]
+      operationId: createWallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletCreate'
+      responses:
+        '201':
+          description: Wallet created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /wallets/{walletId}:
+    parameters:
+      - $ref: '#/components/parameters/WalletId'
+    get:
+      tags: [Wallets]
+      operationId: getWallet
+      responses:
+        '200':
+          description: Wallet details and derived balances.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        default:
+          $ref: '#/components/responses/ApiError'
+    patch:
+      tags: [Wallets]
+      operationId: updateWallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletUpdate'
+      responses:
+        '200':
+          description: Updated wallet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /wallets/{walletId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/WalletId'
+    post:
+      tags: [Wallets]
+      operationId: archiveWallet
+      responses:
+        '200':
+          description: Archived wallet; history and balance are retained.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /wallets/{walletId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WalletId'
+    post:
+      tags: [Wallets]
+      operationId: restoreWallet
+      responses:
+        '200':
+          description: Restored wallet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /categories:
+    get:
+      tags: [Categories]
+      operationId: listCategories
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [INCOME, EXPENSE]
+      responses:
+        '200':
+          description: Active system categories available for personal transactions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryList'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /transactions:
+    get:
+      tags: [Transactions]
+      operationId: listTransactions
+      description: >-
+        Returns a bounded cursor page. Results are ordered by transaction_date
+        descending, then ID descending. Filters apply on the server across
+        retained history.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [INCOME, EXPENSE]
+        - name: walletId
+          in: query
+          schema:
+            type: string
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: amountFrom
+          in: query
+          schema:
+            type: string
+        - name: amountTo
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Matching transaction page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPage'
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Transactions]
+      operationId: createTransaction
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionCreate'
+      responses:
+        '201':
+          description: Personal transaction or authorized group movement recorded exactly once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '409':
+          description: Idempotency conflict, duplicate group-source link, or stale wallet funds.
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /transactions/{transactionId}:
+    parameters:
+      - $ref: '#/components/parameters/TransactionId'
+    get:
+      tags: [Transactions]
+      operationId: getTransaction
+      responses:
+        '200':
+          description: Transaction detail after ownership check.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        default:
+          $ref: '#/components/responses/ApiError'
+    patch:
+      tags: [Transactions]
+      operationId: updateTransaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionUpdate'
+      responses:
+        '200':
+          description: Updated transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        default:
+          $ref: '#/components/responses/ApiError'
+    delete:
+      tags: [Transactions]
+      operationId: deleteTransaction
+      responses:
+        '200':
+          description: Soft-deleted transaction and undo deadline.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoReceipt'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /transactions/{transactionId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/TransactionId'
+    post:
+      tags: [Transactions]
+      operationId: restoreTransaction
+      responses:
+        '200':
+          description: Transaction restored within its undo window.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /transactions/{transactionId}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/TransactionId'
+    post:
+      tags: [Transactions]
+      operationId: uploadTransactionAttachment
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Private receipt reference attached to the transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /transactions/{transactionId}/attachments/{attachmentId}:
+    parameters:
+      - $ref: '#/components/parameters/TransactionId'
+      - $ref: '#/components/parameters/AttachmentId'
+    get:
+      tags: [Transactions]
+      operationId: downloadTransactionAttachment
+      parameters:
+        - name: X-Receipt-Access-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Receipt bytes after bearer, short-lived token, and ownership checks.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: Receipt access token is invalid or expired.
+        '404':
+          description: Transaction or attachment is not owned by the authenticated user.
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /transfers/preview:
+    post:
+      tags: [Transfers]
+      operationId: previewTransfer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferInput'
+      responses:
+        '200':
+          description: Current validation and balances for user review; no write occurs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferPreview'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /transfers:
+    get:
+      tags: [Transfers]
+      operationId: listTransfers
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+        - name: walletId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cursor-paginated transfer history for the authenticated user's wallets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferPage'
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Transfers]
+      operationId: createTransfer
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferConfirmation'
+      responses:
+        '201':
+          description: Atomic same-owner, same-currency transfer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /budgets:
+    get:
+      tags: [Budgets]
+      operationId: listBudgets
+      parameters:
+        - name: currency
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Budgets and derived spending for the requested period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetList'
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Budgets]
+      operationId: createBudget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetWrite'
+      responses:
+        '201':
+          description: Budget created or existing period scope returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Budget'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /budgets/{budgetId}:
+    parameters:
+      - $ref: '#/components/parameters/BudgetId'
+    patch:
+      tags: [Budgets]
+      operationId: patchBudgetLimit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetUpdate'
+      responses:
+        '200':
+          description: Updated budget limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Budget'
+        default:
+          $ref: '#/components/responses/ApiError'
+    put:
+      tags: [Budgets]
+      operationId: updateBudget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetUpdate'
+      responses:
+        '200':
+          description: Updated budget.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Budget'
+        default:
+          $ref: '#/components/responses/ApiError'
+    delete:
+      tags: [Budgets]
+      operationId: deleteBudget
+      responses:
+        '204':
+          description: Budget deleted.
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /budgets/{budgetId}/transactions:
+    parameters:
+      - $ref: '#/components/parameters/BudgetId'
+    get:
+      tags: [Budgets]
+      operationId: listBudgetTransactions
+      parameters:
+      responses:
+        '200':
+          description: Transactions contributing to the budget.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPage'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /reports/categories:
+    get:
+      tags: [Reports]
+      operationId: getCategoryReport
+      parameters:
+        - $ref: '#/components/parameters/ReportCurrency'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportCategoryId'
+      responses:
+        '200':
+          description: Personal expenses grouped by category for the requested period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryReport'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /reports/compare:
+    get:
+      tags: [Reports]
+      operationId: getCompareReport
+      parameters:
+        - $ref: '#/components/parameters/ReportCurrency'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+      responses:
+        '200':
+          description: Current-period spending compared with the previous period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompareReport'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /reports/trend:
+    get:
+      tags: [Reports]
+      operationId: getTrendReport
+      parameters:
+        - $ref: '#/components/parameters/ReportCurrency'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+      responses:
+        '200':
+          description: Monthly income and expense totals for the requested period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrendReport'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /reports/drilldown:
+    get:
+      tags: [Reports]
+      operationId: getReportDrilldown
+      parameters:
+        - $ref: '#/components/parameters/ReportCurrency'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportCategoryId'
+      responses:
+        '200':
+          description: Personal transactions matching the report filters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPage'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups:
+    get:
+      tags: [Groups]
+      operationId: listGroups
+      responses:
+        '200':
+          description: Groups available to the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupList'
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Groups]
+      operationId: createGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+      responses:
+        '201':
+          description: Group with Owner membership and zero-balance shared wallet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [Groups]
+      operationId: getGroup
+      responses:
+        '200':
+          description: Group detail after membership authorization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    post:
+      tags: [Groups]
+      operationId: archiveGroup
+      responses:
+        '200':
+          description: Group archived and made read-only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    post:
+      tags: [Groups]
+      operationId: restoreGroup
+      responses:
+        '200':
+          description: Group restored by its Owner.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/members:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    post:
+      tags: [Groups]
+      operationId: addGroupMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName:
+                  type: string
+                  maxLength: 100
+      responses:
+        '201':
+          description: Guest member created; it has no account access until linked by invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMember'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/members/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags: [Groups]
+      operationId: updateGroupMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                  maxLength: 100
+                role:
+                  type: string
+                  enum: [OWNER, MEMBER]
+      responses:
+        '200':
+          description: Updated member after Owner authorization and group invariant checks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMember'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/members/{memberId}/leave:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Groups]
+      operationId: leaveGroup
+      responses:
+        '200':
+          description: Membership ended only if role and debt rules permit leaving.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMember'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/members/{memberId}/remove:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Groups]
+      operationId: removeGroupMember
+      responses:
+        '200':
+          description: Owner marks a member as left; history remains and debt rules are checked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMember'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/invitations:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [Groups]
+      operationId: listGroupInvitations
+      responses:
+        '200':
+          description: Invitations for the group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationList'
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Groups]
+      operationId: createGroupInvitation
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationCreate'
+      responses:
+        '201':
+          description: Owner-created invitation; raw token is returned only to the creator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/invitations/{invitationId}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Groups]
+      operationId: revokeGroupInvitation
+      responses:
+        '204':
+          description: Invitation revoked by its Owner.
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /invitations/accept:
+    post:
+      tags: [Groups]
+      operationId: acceptGroupInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  description: Secret invitation token; never place it in a URL or log.
+      responses:
+        '200':
+          description: Invitation accepted and membership linked to the authenticated account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMember'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/expenses/preview:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    post:
+      tags: [Groups]
+      operationId: previewGroupExpense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupExpenseInput'
+      responses:
+        '200':
+          description: Validated split and funding summary for review; no write occurs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupExpensePreview'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/expenses:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [Groups]
+      operationId: listGroupExpenses
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Cursor-paginated group expense history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupExpensePage'
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Groups]
+      operationId: createGroupExpense
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupExpenseInput'
+      responses:
+        '201':
+          description: Expense, splits, and any group-fund debit committed atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupExpense'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/balances:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [Groups]
+      operationId: getGroupBalances
+      responses:
+        '200':
+          description: Current net balances derived from expenses and settlements.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupBalances'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/settlements:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    post:
+      tags: [Groups]
+      operationId: createSettlement
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettlementCreate'
+      responses:
+        '201':
+          description: Confirmed external payment recorded against current debt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+        default:
+          $ref: '#/components/responses/ApiError'
+    get:
+      tags: [Groups]
+      operationId: listSettlements
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Cursor-paginated confirmed settlement history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementPage'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /groups/{groupId}/fund-entries:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    post:
+      tags: [Groups]
+      operationId: createGroupFundEntry
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FundEntryCreate'
+      responses:
+        '201':
+          description: Confirmed external contribution or authorized refund.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundEntry'
+        default:
+          $ref: '#/components/responses/ApiError'
+    get:
+      tags: [Groups]
+      operationId: listGroupFundEntries
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Cursor-paginated shared-fund history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundEntryPage'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /goals:
+    get:
+      tags: [Savings]
+      operationId: listGoals
+      responses:
+        '200':
+          description: Goals and derived progress for the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalList'
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Savings]
+      operationId: createGoal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalCreate'
+      responses:
+        '201':
+          description: Savings goal created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /goals/{goalId}:
+    parameters:
+      - $ref: '#/components/parameters/GoalId'
+    get:
+      tags: [Savings]
+      operationId: getGoal
+      responses:
+        '200':
+          description: Goal and its derived progress.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+        default:
+          $ref: '#/components/responses/ApiError'
+    patch:
+      tags: [Savings]
+      operationId: updateGoal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalUpdate'
+      responses:
+        '200':
+          description: Updated goal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /goals/{goalId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/GoalId'
+    post:
+      tags: [Savings]
+      operationId: archiveGoal
+      responses:
+        '200':
+          description: Goal archived only when no funds remain allocated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /goals/{goalId}/allocate:
+    parameters:
+      - $ref: '#/components/parameters/GoalId'
+    post:
+      tags: [Savings]
+      operationId: allocateGoalFunds
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalContributionCreate'
+      responses:
+        '201':
+          description: Funds allocated to the goal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalContribution'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /goals/{goalId}/release:
+    parameters:
+      - $ref: '#/components/parameters/GoalId'
+    post:
+      tags: [Savings]
+      operationId: releaseGoalFunds
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalContributionCreate'
+      responses:
+        '201':
+          description: Funds released from the goal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalContribution'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /analysis/current:
+    get:
+      tags: [Analysis]
+      operationId: getCurrentAnalysis
+      parameters:
+        - name: month
+          in: query
+          description: Planned month, interpreted in the account time zone.
+          schema:
+            type: string
+            format: date
+        - name: currency
+          in: query
+          schema:
+            $ref: '#/components/schemas/Currency'
+      responses:
+        '200':
+          description: Current validated analysis, if one exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analysis'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /analysis:
+    get:
+      tags: [Analysis]
+      operationId: listAnalysisHistory
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Cursor-paginated analysis history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisPage'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /analysis/generate:
+    post:
+      tags: [Analysis]
+      operationId: generateAnalysis
+      description: >-
+        Requests analysis through the backend; the mobile client never calls
+        the AI provider directly. User-requested generation is limited to five
+        accepted requests per account-time-zone calendar day.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currency]
+              properties:
+                currency:
+                  $ref: '#/components/schemas/Currency'
+      responses:
+        '200':
+          description: Existing or newly generated validated analysis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analysis'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /analysis/{analysisId}/applications:
+    parameters:
+      - name: analysisId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Analysis]
+      operationId: applyAnalysisSuggestions
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisApplication'
+      responses:
+        '200':
+          description: Selected suggestions applied after explicit confirmation and version checks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisApplicationResult'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Authorized notification page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /notifications/{notificationId}/read:
+    parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Notifications]
+      operationId: markNotificationRead
+      responses:
+        '204':
+          description: Notification marked read after recipient authorization.
+        default:
+          $ref: '#/components/responses/ApiError'
+
+  /notifications/{notificationId}/destination:
+    parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Notifications]
+      operationId: resolveNotificationDestination
+      responses:
+        '200':
+          description: Current destination resolved only after recipient and resource authorization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDestination'
+        default:
+          $ref: '#/components/responses/ApiError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    WalletId:
+      name: walletId
+      in: path
+      required: true
+      schema:
+        type: string
+    TransactionId:
+      name: transactionId
+      in: path
+      required: true
+      schema:
+        type: string
+    AttachmentId:
+      name: attachmentId
+      in: path
+      required: true
+      schema:
+        type: string
+    CategoryId:
+      name: categoryId
+      in: query
+      schema:
+        type: string
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BudgetId:
+      name: budgetId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    GoalId:
+      name: goalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PeriodStart:
+      name: periodStart
+      in: query
+      schema:
+        type: string
+        format: date
+    PeriodEnd:
+      name: periodEnd
+      in: query
+      schema:
+        type: string
+        format: date
+    ReportCurrency:
+      name: currency
+      in: query
+      required: true
+      schema:
+        type: string
+        enum: [VND, USD]
+    ReportFrom:
+      name: from
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    ReportTo:
+      name: to
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    ReportCategoryId:
+      name: categoryId
+      in: query
+      required: false
+      schema:
+        type: integer
+        format: int64
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+    PageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Stable UUID for one user intent; reuse only for identical retries.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    ApiError:
+      description: Request failed; financial writes are not reported as successful.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 12
+          maxLength: 72
+          description: Passwords are stored as BCrypt hashes and never returned.
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresAt]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresAt:
+          type: string
+          format: date-time
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        traceId:
+          type: string
+    Currency:
+      type: string
+      enum: [VND, USD]
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          pattern: '^-?(0|[1-9][0-9]*)(\.[0-9]{1,2})?$'
+          description: Exact decimal string; financial writes require a positive value. Currency precision is validated server-side.
+        currency:
+          $ref: '#/components/schemas/Currency'
+    PageInfo:
+      type: object
+      required: [hasMore]
+      properties:
+        nextCursor:
+          type: [string, 'null']
+        hasMore:
+          type: boolean
+    Overview:
+      type: object
+      properties:
+        balancesByCurrency:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Money'
+        income:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        spending:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+    Wallet:
+      type: object
+      required: [id, name, type, currency, openingBalance, balance, archived, version]
+      properties:
+        id:
+          type: string
+          description: Opaque string representation of the database wallet ID.
+        name:
+          type: string
+          maxLength: 100
+        type:
+          type: string
+          enum: [CASH, BANK, CREDIT_CARD, E_WALLET]
+        currency:
+          $ref: '#/components/schemas/Currency'
+        openingBalance:
+          $ref: '#/components/schemas/Money'
+        balance:
+          $ref: '#/components/schemas/Money'
+        availableBalance:
+          $ref: '#/components/schemas/Money'
+        archived:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    TransferPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transfer'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+    WalletList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Wallet'
+    WalletCreate:
+      type: object
+      required: [name, type, currency, openingBalance]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [CASH, BANK, CREDIT_CARD, E_WALLET]
+        currency:
+          $ref: '#/components/schemas/Currency'
+        openingBalance:
+          $ref: '#/components/schemas/Money'
+    WalletUpdate:
+      type: object
+      required: [version]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        openingBalance:
+          $ref: '#/components/schemas/Money'
+        version:
+          type: integer
+          format: int64
+    Transaction:
+      type: object
+      required: [id, walletId, type, scope, amount, transactionDate, title, version]
+      properties:
+        id:
+          type: string
+        walletId:
+          type: string
+        categoryId:
+          type: [string, 'null']
+        categoryName:
+          type: [string, 'null']
+        groupExpenseId:
+          type: [string, 'null']
+        settlementId:
+          type: [string, 'null']
+        groupFundEntryId:
+          type: [string, 'null']
+        type:
+          type: string
+          enum: [INCOME, EXPENSE]
+        scope:
+          type: string
+          enum: [PERSONAL, GROUP_MOVEMENT]
+        amount:
+          $ref: '#/components/schemas/Money'
+        transactionDate:
+          type: string
+          format: date
+        title:
+          type: string
+        note:
+          type: [string, 'null']
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+        version:
+          type: integer
+          format: int64
+    TransactionCreate:
+      type: object
+      required: [walletId, type, amount, transactionDate, title]
+      properties:
+        walletId:
+          type: string
+        categoryId:
+          type: [string, 'null']
+        type:
+          type: string
+          enum: [INCOME, EXPENSE]
+        scope:
+          type: string
+          enum: [PERSONAL, GROUP_MOVEMENT]
+          default: PERSONAL
+        groupExpenseId:
+          type: [string, 'null']
+        settlementId:
+          type: [string, 'null']
+        groupFundEntryId:
+          type: [string, 'null']
+        amount:
+          $ref: '#/components/schemas/Money'
+        transactionDate:
+          type: string
+          format: date
+        title:
+          type: string
+        note:
+          type: string
+      description: >-
+        PERSONAL requires categoryId and no group source. GROUP_MOVEMENT requires
+        categoryId to be null and exactly one of groupExpenseId, settlementId,
+        or groupFundEntryId. The authenticated user must be authorized for that
+        source, and its type, date, amount, and currency are authoritative.
+    TransactionUpdate:
+      type: object
+      required: [version]
+      properties:
+        walletId:
+          type: string
+        categoryId:
+          type: string
+        type:
+          type: string
+          enum: [INCOME, EXPENSE]
+        amount:
+          $ref: '#/components/schemas/Money'
+        transactionDate:
+          type: string
+          format: date
+        title:
+          type: string
+        note:
+          type: string
+        version:
+          type: integer
+          format: int64
+    TransactionPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+    UndoReceipt:
+      type: object
+      required: [transactionId, undoExpiresAt]
+      properties:
+        transactionId:
+          type: string
+        undoExpiresAt:
+          type: string
+          format: date-time
+    Attachment:
+      type: object
+      required: [id, originalName, contentType, sizeBytes, downloadPath, downloadToken, tokenExpiresAt]
+      properties:
+        id:
+          type: string
+        originalName:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        downloadPath:
+          type: string
+          description: Authenticated relative API path; the access token stays in a request header.
+        downloadToken:
+          type: string
+          description: Short-lived token used in X-Receipt-Access-Token; never place it in a URL.
+        tokenExpiresAt:
+          type: string
+          format: date-time
+    Category:
+      type: object
+      required: [id, name, type, archived]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [INCOME, EXPENSE]
+        archived:
+          type: boolean
+    CategoryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    TransferInput:
+      type: object
+      required: [fromWalletId, toWalletId, amount, transferDate]
+      properties:
+        fromWalletId:
+          type: string
+        toWalletId:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        transferDate:
+          type: string
+          format: date
+    TransferConfirmation:
+      allOf:
+        - $ref: '#/components/schemas/TransferInput'
+        - type: object
+          required: [expectedSourceBalance, expectedDestinationBalance]
+          properties:
+            expectedSourceBalance:
+              $ref: '#/components/schemas/Money'
+            expectedDestinationBalance:
+              $ref: '#/components/schemas/Money'
+    TransferPreview:
+      type: object
+      required:
+        - sourceBalanceBefore
+        - sourceBalanceAfter
+        - destinationBalanceBefore
+        - destinationBalanceAfter
+        - canConfirm
+      properties:
+        sourceBalanceBefore:
+          $ref: '#/components/schemas/Money'
+        sourceBalanceAfter:
+          $ref: '#/components/schemas/Money'
+        destinationBalanceBefore:
+          $ref: '#/components/schemas/Money'
+        destinationBalanceAfter:
+          $ref: '#/components/schemas/Money'
+        canConfirm:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+    Transfer:
+      type: object
+      required: [id, fromWalletId, toWalletId, amount, transferDate]
+      properties:
+        id:
+          type: string
+        fromWalletId:
+          type: string
+        toWalletId:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        transferDate:
+          type: string
+          format: date
+    Budget:
+      type: object
+      required: [id, categoryId, categoryName, currency, periodType, periodStart, periodEnd, limitAmount, spentAmount, remainingAmount, percentage, version]
+      properties:
+        id:
+          type: integer
+          format: int64
+        categoryId:
+          type: integer
+          format: int64
+        categoryName:
+          type: string
+        currency:
+          type: string
+        periodType:
+          type: string
+          enum: [WEEKLY, MONTHLY]
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        limitAmount:
+          type: string
+        spentAmount:
+          type: string
+        remainingAmount:
+          type: string
+        percentage:
+          type: number
+          format: double
+        version:
+          type: integer
+          format: int64
+    BudgetWrite:
+      type: object
+      required: [categoryId, currency, periodType, limitAmount]
+      properties:
+        title:
+          type: string
+          maxLength: 150
+        categoryId:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        periodType:
+          type: string
+          enum: [WEEKLY, MONTHLY]
+        periodStart:
+          type: string
+          format: date
+        limitAmount:
+          type: string
+          format: decimal
+    BudgetUpdate:
+      type: object
+      required: [limitAmount]
+      properties:
+        limitAmount:
+          type: string
+          format: decimal
+    BudgetList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Budget'
+    CategoryReport:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryReportItem'
+    CategoryReportItem:
+      type: object
+      properties:
+        categoryId:
+          type: integer
+          format: int64
+        categoryName:
+          type: string
+        total:
+          type: string
+        currency:
+          type: string
+    CompareReport:
+      type: object
+      properties:
+        current:
+          type: string
+        previous:
+          type: string
+        currency:
+          type: string
+        growthPercent:
+          type: [number, 'null']
+    TrendReport:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendReportItem'
+    TrendReportItem:
+      type: object
+      properties:
+        month:
+          type: string
+        income:
+          type: string
+        expense:
+          type: string
+        currency:
+          type: string
+    GroupCreate:
+      type: object
+      required: [name, currency]
+      properties:
+        name:
+          type: string
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          type: string
+    Group:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        currency:
+          $ref: '#/components/schemas/Currency'
+        archived:
+          type: boolean
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupMember'
+    GroupList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+    GroupMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        role:
+          type: string
+          enum: [OWNER, MEMBER]
+        status:
+          type: string
+          enum: [ACTIVE, LEFT]
+    InvitationCreate:
+      type: object
+      properties:
+        targetMemberId:
+          type: [string, 'null']
+          format: uuid
+        maxUses:
+          type: integer
+          minimum: 1
+          default: 1
+        expiresAt:
+          type: string
+          format: date-time
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        token:
+          type: string
+          description: Returned once to the authorized creator; store and share securely.
+        expiresAt:
+          type: string
+          format: date-time
+    InvitationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitation'
+    GroupExpenseInput:
+      type: object
+      required: [categoryId, title, amount, expenseDate, fundingSource, splitMode, splits]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        expenseDate:
+          type: string
+          format: date
+        fundingSource:
+          type: string
+          enum: [MEMBERS, GROUP_FUND]
+        paidByMemberId:
+          type: string
+          format: uuid
+        splitMode:
+          type: string
+          enum: [EQUAL, EXACT, PERCENTAGE, SHARES]
+        splits:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [memberId]
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              inputValue:
+                type: string
+              splitOrder:
+                type: integer
+                minimum: 0
+    GroupExpensePreview:
+      type: object
+      properties:
+        total:
+          $ref: '#/components/schemas/Money'
+        allocations:
+          type: array
+          items:
+            type: object
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              amount:
+                $ref: '#/components/schemas/Money'
+    GroupExpense:
+      allOf:
+        - $ref: '#/components/schemas/GroupExpenseInput'
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+    GroupExpensePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupExpense'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+    SettlementPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Settlement'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+    GroupBalances:
+      type: object
+      properties:
+        currency:
+          $ref: '#/components/schemas/Currency'
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              netBalance:
+                $ref: '#/components/schemas/Money'
+        suggestions:
+          type: array
+          items:
+            type: object
+            properties:
+              payerMemberId:
+                type: string
+                format: uuid
+              receiverMemberId:
+                type: string
+                format: uuid
+              amount:
+                $ref: '#/components/schemas/Money'
+    SettlementCreate:
+      type: object
+      required: [payerMemberId, receiverMemberId, amount, settlementDate]
+      properties:
+        payerMemberId:
+          type: string
+          format: uuid
+        receiverMemberId:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/Money'
+        settlementDate:
+          type: string
+          format: date
+        note:
+          type: string
+    Settlement:
+      allOf:
+        - $ref: '#/components/schemas/SettlementCreate'
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [CONFIRMED]
+    FundEntryCreate:
+      type: object
+      required: [type, memberId, amount, entryDate]
+      properties:
+        type:
+          type: string
+          enum: [CONTRIBUTION, REFUND]
+        memberId:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/Money'
+        entryDate:
+          type: string
+          format: date
+        note:
+          type: string
+    FundEntry:
+      allOf:
+        - $ref: '#/components/schemas/FundEntryCreate'
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+    FundEntryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FundEntry'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+    GoalCreate:
+      type: object
+      required: [name, currency, targetAmount, startDate]
+      properties:
+        name:
+          type: string
+        currency:
+          $ref: '#/components/schemas/Currency'
+        targetAmount:
+          $ref: '#/components/schemas/Money'
+        startDate:
+          type: string
+          format: date
+        targetDate:
+          type: [string, 'null']
+          format: date
+    GoalUpdate:
+      type: object
+      required: [version]
+      properties:
+        name:
+          type: string
+        targetAmount:
+          $ref: '#/components/schemas/Money'
+        targetDate:
+          type: [string, 'null']
+          format: date
+        version:
+          type: integer
+          format: int64
+    Goal:
+      allOf:
+        - $ref: '#/components/schemas/GoalCreate'
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            savedAmount:
+              $ref: '#/components/schemas/Money'
+            version:
+              type: integer
+              format: int64
+    GoalList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Goal'
+    GoalContributionCreate:
+      type: object
+      required: [walletId, amount, entryDate]
+      properties:
+        walletId:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        entryDate:
+          type: string
+          format: date
+    GoalContribution:
+      type: object
+      properties:
+        id:
+          type: string
+        goalId:
+          type: string
+        walletId:
+          type: string
+        type:
+          type: string
+          enum: [ALLOCATE, RELEASE]
+        amount:
+          $ref: '#/components/schemas/Money'
+        entryDate:
+          type: string
+          format: date
+    Analysis:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        plannedMonth:
+          type: string
+          format: date
+        currency:
+          $ref: '#/components/schemas/Currency'
+        source:
+          type: string
+          enum: [AI, BASIC]
+        limitedHistory:
+          type: boolean
+        result:
+          type: object
+    AnalysisPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Analysis'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+    AnalysisApplication:
+      type: object
+      required: [generationNumber, selectedSuggestions, confirmed]
+      properties:
+        generationNumber:
+          type: integer
+          minimum: 1
+        selectedSuggestions:
+          type: array
+          items:
+            type: object
+            required: [categoryId, limit]
+            properties:
+              categoryId:
+                type: string
+                format: uuid
+              limit:
+                $ref: '#/components/schemas/Money'
+        confirmed:
+          type: boolean
+        confirmedOverIncome:
+          type: boolean
+    AnalysisApplicationResult:
+      type: object
+      properties:
+        applied:
+          type: boolean
+        applicationId:
+          type: string
+          format: uuid
+    NotificationPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, type, title, body, readAt, createdAt]
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+              title:
+                type: string
+              body:
+                type: string
+              readAt:
+                type: [string, 'null']
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+              budgetId:
+                type: [string, 'null']
+        page:
+          $ref: '#/components/schemas/PageInfo'
+    NotificationDestination:
+      type: object
+      required: [kind, budgetId, currency]
+      properties:
+        kind:
+          type: string
+          enum: [NONE, BUDGET]
+        budgetId:
+          type: [string, 'null']
+        currency:
+          type: [string, 'null']

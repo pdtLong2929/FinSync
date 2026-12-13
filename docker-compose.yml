@@ -1,5 +1,3 @@
-version: '3.8'
-
 # =======================================================
 # FinSync - Centralized Docker Compose
 # Services: PostgreSQL (DB), Spring Boot (Backend API), FastAPI (AI Microservice)
@@ -14,15 +12,15 @@ services:
     container_name: finsync-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: FinSync
+      POSTGRES_DB: finsync
       POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-ducnhat12a1}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
       - '5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-postgres} -d FinSync']
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-postgres} -d finsync']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -43,14 +41,18 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: 8080
-      DB_URL: jdbc:postgresql://postgres:5432/FinSync
+      DB_URL: jdbc:postgresql://postgres:5432/finsync
       DB_USERNAME: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-ducnhat12a1}
-      JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env to a random value of at least 32 bytes}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      ATTACHMENT_STORAGE_PATH: /var/lib/finsync/attachments
       AI_SERVICE_URL: http://ai-service:8001
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY:?Set AI_SERVICE_KEY in .env to a random shared service token}
     ports:
       - '8080:8080'
+    volumes:
+      - backend_receipts:/var/lib/finsync/attachments
     networks:
       - finsync-network
 
@@ -65,30 +67,19 @@ services:
     restart: on-failure
     environment:
       PORT: 8001
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      FINSYNC_SERVICE_KEY: ${AI_SERVICE_KEY:?Set AI_SERVICE_KEY in .env to a random shared service token}
+      FINSYNC_AI_PROVIDER_URL: ${FINSYNC_AI_PROVIDER_URL:-}
+      FINSYNC_AI_API_KEY: ${FINSYNC_AI_API_KEY:-}
+      FINSYNC_AI_MODEL: ${FINSYNC_AI_MODEL:-gpt-4o-mini}
     ports:
       - '8001:8001'
     networks:
       - finsync-network
 
-  # -----------------------------------------------------
-  # 4. Admin Web React (Optional / Dev profile)
-  # -----------------------------------------------------
-  # admin-web:
-  #   build:
-  #     context: ./src/admin-web
-  #     dockerfile: Dockerfile
-  #   container_name: finsync-admin-web
-  #   restart: on-failure
-  #   depends_on:
-  #     - backend
-  #   ports:
-  #     - '3000:80'
-  #   networks:
-  #     - finsync-network
-
 volumes:
   postgres_data:
+    driver: local
+  backend_receipts:
     driver: local
 
 networks:

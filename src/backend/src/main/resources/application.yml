@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: finsync-backend
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/finsync}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  timezone:
+    account: UTC
+    default: UTC
+  money:
+    allowed-currencies: [VND, USD]
+  security:
+    jwt:
+      secret: ${JWT_SECRET:}
+      expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  attachments:
+    storage-path: ${ATTACHMENT_STORAGE_PATH:${java.io.tmpdir}/finsync-receipts}
+  ai:
+    url: ${AI_SERVICE_URL:http://ai-service:8001}
+    service-token: ${AI_SERVICE_KEY:}

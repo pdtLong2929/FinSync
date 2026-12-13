@@ -1,0 +1,5 @@
+app:
+  security:
+    jwt:
+      secret: finsync-test-only-signing-key-not-for-production-123456
+      expiration-ms: 86400000

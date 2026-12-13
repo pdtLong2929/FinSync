@@ -1,17 +1,15 @@
 {
-
-  "version": "1.2.3.dev0",
-
+  "version": "1.2.2.dev0",
   "integration_state_schema": 1,
   "installed_integrations": [
-    "gemini"
+    "copilot"
   ],
   "integration_settings": {
-    "gemini": {
+    "copilot": {
       "script": "sh",
-      "invoke_separator": "."
+      "invoke_separator": "-"
     }
   },
-  "integration": "gemini",
-  "default_integration": "gemini"
+  "integration": "copilot",
+  "default_integration": "copilot"
 }

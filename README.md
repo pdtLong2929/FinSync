@@ -195,73 +195,53 @@ FinSync/
 ## 🛠️ Getting Started
 
 ### Prerequisites
-- **Java Development Kit (JDK):** Version 21
-- **Docker & Docker Compose:** Latest version
-- **Node.js:** 18+ and npm
-- **Android Studio / Flutter SDK:** For mobile client development
-- **Python:** 3.10+ (for AI microservice)
+- **Docker Desktop** with Docker Compose, to run the backend, database, and AI service.
+- **Android Studio** with Android SDK Platform 35 and an Android emulator or device, to run the Android app. Android Studio includes a suitable JDK for building the client.
 
 ---
 
 ### Option A: One-Click Run with Docker Compose (Recommended)
 
-To spin up the entire database and backend server with a single command:
+Docker runs PostgreSQL, the Spring Boot backend, and the FastAPI service; Java, Python, and PostgreSQL do not need to be installed separately.
 
-1. Clone the repository:
+Existing PostgreSQL volumes keep their original databases and password. Ensure `DB_PASSWORD` in the root-level `.env` matches the password used to initialize the volume. If it only contains the earlier `FinSync` database, create `finsync` without deleting existing data:
    ```bash
-   git clone https://github.com/pdtLong2929/FinSync.git
-   cd FinSync
+   docker exec finsync-postgres psql -U postgres -d postgres -c 'CREATE DATABASE finsync;'
    ```
-2. Launch the services:
+
+The backend requires a private JWT signing key and a shared internal AI-service token. Generate values with `openssl rand -hex 32`, then add `JWT_SECRET=<generated-value>` and `AI_SERVICE_KEY=<generated-value>` to the root `.env` file. Keep `.env` local and never commit or share these values. To enable provider-backed analysis, also set `FINSYNC_AI_PROVIDER_URL` and `FINSYNC_AI_API_KEY`; without provider credentials, eligible requests use labeled BASIC analysis.
+
+1. Start Docker Desktop, then run from the repository root:
    ```bash
-   docker compose up -d
+   docker compose up --build -d
    ```
-3. Verify running containers:
+2. Check the services:
    ```bash
    docker compose ps
    ```
-4. Access Swagger API documentation at: `http://localhost:8080/swagger-ui.html`
+3. Open Swagger at `http://localhost:8080/api/swagger-ui.html`. The AI service health endpoint is `http://localhost:8001/health`.
+4. Open `src/mobile/android` in Android Studio, install SDK Platform 35 if prompted, start an emulator, and run the `app` configuration. The emulator is configured to reach the backend at `10.0.2.2:8080`.
+5. Register an account in the app using an email and a password of at least 12 characters.
+
+For a physical Android device, set `API_BASE_URL=http://<computer-LAN-IP>:8080/api/` in your user Gradle properties file (`~/.gradle/gradle.properties` on macOS/Linux or `%USERPROFILE%\.gradle\gradle.properties` on Windows), then sync the project. The device and computer must be on the same network.
 
 ---
 
 ### Option B: Manual Local Setup
 
-#### 1. Backend Service (Spring Boot)
-1. Navigate to the backend directory:
+Install JDK 21, Maven 3.9+, PostgreSQL 16, and Python 3.10+ only if you want to run the services outside Docker. Start PostgreSQL with a `finsync` database, then from the repository root:
    ```bash
    cd src/backend
+   JWT_SECRET="$(openssl rand -hex 32)" DB_URL=jdbc:postgresql://localhost:5432/finsync DB_USERNAME=postgres DB_PASSWORD=postgres mvn spring-boot:run
    ```
-2. Copy `.env.example` to create your local `.env`:
+The backend reads `JWT_SECRET`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `AI_SERVICE_KEY` from the environment. Set the same `AI_SERVICE_KEY` for the backend and `FINSYNC_SERVICE_KEY` for the AI service. Configure `FINSYNC_AI_PROVIDER_URL` and `FINSYNC_AI_API_KEY` on the AI service to enable provider-backed analysis; otherwise it returns a service-unavailable response and the backend uses its labeled BASIC fallback. To run the AI service separately:
    ```bash
-   cp .env.example .env
-   ```
-3. Edit `.env` with your PostgreSQL database password and credentials.
-4. Launch the application using the Maven wrapper:
-   ```bash
-   ./mvnw clean spring-boot:run
+   cd src/ai-service
+   python -m pip install "fastapi>=0.111.0" "uvicorn[standard]>=0.30.0" "pydantic>=2.7.0" "httpx>=0.27.0"
+   uvicorn app.main:app --host 0.0.0.0 --port 8001
    ```
 
-#### 2. Mobile Client (Android / Flutter)
-1. Navigate to the mobile directory:
-   ```bash
-   cd src/mobile
-   ```
-2. Open the project in **Android Studio** (for Kotlin) or run Flutter tools:
-   ```bash
-   flutter pub get
-   flutter run
-   ```
-
-#### 3. Admin Web Portal (React)
-1. Navigate to the admin web directory:
-   ```bash
-   cd src/admin-web
-   ```
-2. Install dependencies and start the development server:
-   ```bash
-   npm install
-   npm run dev
-   ```
+The current repository contains the Android client, backend, and AI service. Flutter and the React admin portal described in the architecture are not included yet.
 
 ---
 

@@ -1,0 +1,167 @@
+openapi: 3.1.0
+info:
+  title: FinSync Internal AI Analysis Service
+  version: 1.0.0
+  description: >-
+    Private backend-to-FastAPI contract. The mobile client must not call this
+    service. Requests contain only necessary single-currency aggregates and
+    temporary references, never direct identity, user-entered names or notes,
+    or receipt images.
+servers:
+  - url: http://ai-service:8001
+    description: Private local service network
+security:
+  - serviceToken: []
+paths:
+  /internal/v1/analyses:
+    post:
+      operationId: generateFinancialAnalysis
+      description: >-
+        The service formats a prompt and calls the configured provider. Its
+        output is untrusted until the backend validates references, currency,
+        totals, and suggestion limits.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisInput'
+      responses:
+        '200':
+          description: Structured analysis candidate; not yet persisted or applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisCandidate'
+        '422':
+          description: Input is invalid or insufficient for analysis.
+        '429':
+          description: Provider/service request limit reached.
+        '503':
+          description: Provider unavailable or timed out; backend may use labeled BASIC analysis.
+components:
+  securitySchemes:
+    serviceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+  schemas:
+    Currency:
+      type: string
+      enum: [VND, USD]
+    Money:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)(\.[0-9]{1,2})?$'
+      description: Exact decimal string in the request currency.
+    AnalysisInput:
+      type: object
+      required: [schemaVersion, period, currency, baseline, categories, goals]
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+        period:
+          type: object
+          required: [start, end]
+          properties:
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+        currency:
+          $ref: '#/components/schemas/Currency'
+        baseline:
+          type: object
+          required: [monthCount, income]
+          properties:
+            monthCount:
+              type: integer
+              minimum: 0
+              maximum: 3
+            income:
+              $ref: '#/components/schemas/Money'
+        categories:
+          type: array
+          items:
+            type: object
+            required: [reference, personalIncome, personalSpending, groupSpending]
+            properties:
+              reference:
+                type: string
+                description: Temporary request-scoped category reference, not a database ID or name.
+              personalIncome:
+                $ref: '#/components/schemas/Money'
+              personalSpending:
+                $ref: '#/components/schemas/Money'
+              groupSpending:
+                $ref: '#/components/schemas/Money'
+              personalBudgetLimit:
+                $ref: '#/components/schemas/Money'
+              baselineAverage:
+                $ref: '#/components/schemas/Money'
+        goals:
+          type: array
+          items:
+            type: object
+            required: [reference, targetAmount, savedAmount]
+            properties:
+              reference:
+                type: string
+                description: Temporary request-scoped goal reference; no user-entered goal name is sent.
+              targetAmount:
+                $ref: '#/components/schemas/Money'
+              savedAmount:
+                $ref: '#/components/schemas/Money'
+              targetDate:
+                type: [string, 'null']
+                format: date
+    AnalysisCandidate:
+      type: object
+      required: [summary, anomalies, budgetSuggestions, goalAssessments]
+      properties:
+        summary:
+          type: string
+        anomalies:
+          type: array
+          items:
+            type: object
+            required: [categoryReference, explanation, reasonCode]
+            properties:
+              categoryReference:
+                type: string
+              explanation:
+                type: string
+              reasonCode:
+                type: string
+                enum: [OVER_BUDGET, ABOVE_BASELINE]
+        budgetSuggestions:
+          type: array
+          items:
+            type: object
+            required: [categoryReference, suggestedLimit, explanation]
+            properties:
+              categoryReference:
+                type: string
+              suggestedLimit:
+                $ref: '#/components/schemas/Money'
+              explanation:
+                type: string
+        savingsReserve:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        goalAssessments:
+          type: array
+          items:
+            type: object
+            required: [goalReference, status, explanation]
+            properties:
+              goalReference:
+                type: string
+              status:
+                type: string
+                enum: [ON_TRACK, SLIGHTLY_BEHIND, BEHIND, NO_DEADLINE]
+              explanation:
+                type: string
