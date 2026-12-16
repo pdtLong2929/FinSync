@@ -18,8 +18,17 @@ class StrictModel(BaseModel):
 
 def _validate_currency_scale(value: str, currency: Currency) -> None:
     scale = 0 if currency == "VND" else 2
-    if Decimal(value).as_tuple().exponent < -scale:
+    normalized = Decimal(value).normalize()
+    exponent = normalized.as_tuple().exponent
+    if isinstance(exponent, int) and exponent < -scale:
         raise ValueError(f"{currency} amount has excessive precision")
+
+
+def _format_money_for_currency(value: str, currency: Currency) -> str:
+    amount = Decimal(value)
+    if currency == "VND":
+        return str(int(amount))
+    return f"{amount:.2f}"
 
 
 class CategoryMetricInput(StrictModel):
@@ -132,15 +141,22 @@ def validate_and_ground_response(
             AnomalyItem(
                 category_alias=anomaly.category_alias,
                 explanation=anomaly.explanation,
-                personal_spending=cat.personal_spending,
-                group_spending=cat.group_spending,
-                baseline_average=cat.baseline_average,
+                personal_spending=_format_money_for_currency(
+                    cat.personal_spending, payload.currency_code
+                ),
+                group_spending=_format_money_for_currency(
+                    cat.group_spending, payload.currency_code
+                ),
+                baseline_average=_format_money_for_currency(
+                    cat.baseline_average, payload.currency_code
+                ),
                 reason_code=anomaly.reason_code,
             )
         )
 
     seen_suggestions: set[str] = set()
     total_suggested = Decimal("0")
+    normalized_suggestions: list[BudgetSuggestionItem] = []
     for suggestion in candidate.budget_suggestions:
         if suggestion.category_alias not in expense_aliases:
             raise ValueError("budget_suggestions must reference known EXPENSE category_alias")
@@ -149,10 +165,23 @@ def validate_and_ground_response(
         seen_suggestions.add(suggestion.category_alias)
         _validate_currency_scale(suggestion.suggested_limit, payload.currency_code)
         total_suggested += Decimal(suggestion.suggested_limit)
+        normalized_suggestions.append(
+            BudgetSuggestionItem(
+                category_alias=suggestion.category_alias,
+                suggested_limit=_format_money_for_currency(
+                    suggestion.suggested_limit, payload.currency_code
+                ),
+                explanation=suggestion.explanation,
+            )
+        )
 
+    normalized_reserve: str | None = None
     if candidate.savings_reserve is not None:
         _validate_currency_scale(candidate.savings_reserve, payload.currency_code)
         total_suggested += Decimal(candidate.savings_reserve)
+        normalized_reserve = _format_money_for_currency(
+            candidate.savings_reserve, payload.currency_code
+        )
 
     income_baseline = Decimal(payload.income_baseline)
     if income_baseline > 0 and total_suggested > income_baseline:
@@ -165,7 +194,7 @@ def validate_and_ground_response(
     return AdvisoryAnalyzeResponse(
         summary=candidate.summary,
         anomalies=grounded_anomalies,
-        budget_suggestions=candidate.budget_suggestions,
-        savings_reserve=candidate.savings_reserve,
+        budget_suggestions=normalized_suggestions,
+        savings_reserve=normalized_reserve,
         goal_assessments=candidate.goal_assessments,
     )

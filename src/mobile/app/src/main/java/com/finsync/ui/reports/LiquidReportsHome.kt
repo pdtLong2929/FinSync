@@ -143,6 +143,7 @@ import java.time.YearMonth
             LiquidCard {
                 Text("Explore your finances", style = MaterialTheme.typography.titleMedium)
                 FinanceActionGrid(listOf(
+                    FinanceAction("AI Advisor", com.finsync.R.drawable.ic_reports) { onOpen("ai-advisor") },
                     FinanceAction("See analytics", com.finsync.R.drawable.ic_reports) { onOpen("${if(chartMode == "Trend") "charts/trend" else "charts"}?start=$start&end=$end") },
                     FinanceAction("Income & dates", com.finsync.R.drawable.ic_filter) { onOpen("analytics") },
                     FinanceAction("Budgets", com.finsync.R.drawable.ic_wallet) { onOpen("budgets") },

@@ -23,6 +23,12 @@ class HttpAuthRepository(baseUrl: String, allowLocalHttp: Boolean = false,
         protectedCall(method, path, body)
     }
 
+    /** Reuses account refresh serialization for AI Financial Advisor endpoints. */
+    internal suspend fun aiRequest(method: String, path: String, body: JSONObject? = null): AccountReply = accountLock.withLock {
+        require(path.startsWith("ai/analyses") || path.startsWith("categories"))
+        protectedCall(method, path, body)
+    }
+
     override suspend fun signIn(email: String, password: String): AuthResult = authResult {
         val tokens = http.call("POST", "auth/login", JSONObject().put("email", email.trim().lowercase(Locale.ROOT))
             .put("password", password).put("rememberMe", false).put("deviceLabel", "FinSync Android")).checked()

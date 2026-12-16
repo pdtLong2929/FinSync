@@ -129,6 +129,43 @@ def test_rejects_vnd_fractional_precision(client):
     assert response.status_code == 422
 
 
+def test_accepts_backend_trailing_zero_decimals_for_vnd(client):
+    payload = valid_payload()
+    payload["income_baseline"] = "10000000.00"
+    payload["categories"][0]["personal_income"] = "0.00"
+    payload["categories"][0]["personal_spending"] = "4000000.00"
+    payload["categories"][0]["group_spending"] = "500000.00"
+    payload["categories"][0]["personal_budget_limit"] = "3500000.00"
+    payload["categories"][0]["baseline_average"] = "3000000.00"
+    payload["goals"][0]["target_amount"] = "20000000.00"
+    payload["goals"][0]["saved_amount"] = "5000000.00"
+
+    response = client.post(
+        "/api/v1/advisory/analyze",
+        json=payload,
+        headers={"X-Internal-Token": "test-internal-token"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["anomalies"][0]["personal_spending"] == "4000000"
+    assert body["anomalies"][0]["baseline_average"] == "3000000"
+
+
+def test_accepts_token_from_secret_file(client, monkeypatch, tmp_path):
+    secret_file = tmp_path / "AI_SERVICE_TOKEN"
+    secret_file.write_text("file-backed-secret-token\n", encoding="utf-8")
+    monkeypatch.delenv("AI_SERVICE_TOKEN", raising=False)
+    monkeypatch.delenv("FINSYNC_SERVICE_KEY", raising=False)
+    monkeypatch.setenv("AI_SERVICE_TOKEN_FILE", str(secret_file))
+
+    response = client.post(
+        "/api/v1/advisory/analyze",
+        json=valid_payload(),
+        headers={"X-Internal-Token": "file-backed-secret-token"},
+    )
+    assert response.status_code == 200
+
+
 def test_rejects_unknown_category_alias_from_provider(client):
     app.state.analysis_provider = lambda payload: AdvisoryAnalyzeResponse(
         summary="Invalid alias",

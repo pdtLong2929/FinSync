@@ -395,12 +395,14 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
                 .map(YearMonth::toString)
                 .toList();
 
+        int currencyScale = MoneyValidation.allowedScale(currency);
         BigDecimal incomeBaseline;
         if (!baselineMonthStrings.isEmpty()) {
             BigDecimal sumBaselineIncome = baselineIncomeByMonth.values().stream()
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            incomeBaseline = sumBaselineIncome.divide(
-                    BigDecimal.valueOf(baselineMonthStrings.size()), 2, RoundingMode.HALF_UP);
+            incomeBaseline = sumBaselineIncome
+                    .divide(BigDecimal.valueOf(baselineMonthStrings.size()), currencyScale, RoundingMode.HALF_UP)
+                    .setScale(2, RoundingMode.UNNECESSARY);
             if (incomeBaseline.signum() == 0 && analyzedIncomeTotal.signum() > 0) {
                 incomeBaseline = analyzedIncomeTotal;
             }
@@ -423,7 +425,9 @@ public class AiAdvisoryServiceImpl implements AiAdvisoryService {
             BigDecimal baselineSum = baselinePersonalSpend.getOrDefault(cat.getId(), BigDecimal.ZERO);
             BigDecimal baselineAvg = baselineMonthStrings.isEmpty()
                     ? BigDecimal.ZERO
-                    : baselineSum.divide(BigDecimal.valueOf(baselineDivisor), 2, RoundingMode.HALF_UP);
+                    : baselineSum
+                            .divide(BigDecimal.valueOf(baselineDivisor), currencyScale, RoundingMode.HALF_UP)
+                            .setScale(2, RoundingMode.UNNECESSARY);
             categoryInputs.add(new CategoryMetricInput(
                     cat.getId(),
                     cat.getName(),

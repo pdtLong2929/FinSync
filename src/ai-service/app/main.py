@@ -1,6 +1,7 @@
 import hmac
 import json
 import os
+from pathlib import Path
 import re
 
 import httpx
@@ -92,10 +93,32 @@ def _call_gemini(api_key: str, model: str, prompt: str) -> AdvisoryAnalyzeRespon
         return AdvisoryAnalyzeResponse.model_validate_json(_strip_json_fences(content))
 
 
+def _read_secret_file(path_str: str) -> str:
+    try:
+        path = Path(path_str)
+        if path.is_file():
+            return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return ""
+
+
+def _resolve_expected_token() -> str:
+    env_token = (
+        os.getenv("AI_SERVICE_TOKEN") or os.getenv("FINSYNC_SERVICE_KEY") or ""
+    ).strip()
+    if env_token:
+        return env_token
+    secret_file = os.getenv("AI_SERVICE_TOKEN_FILE", "/run/finsync/AI_SERVICE_TOKEN")
+    return _read_secret_file(secret_file)
+
+
 def _call_provider(payload: AdvisoryAnalyzeRequest) -> AdvisoryAnalyzeResponse:
     openai_url = os.getenv("FINSYNC_AI_PROVIDER_URL", "").strip()
     openai_key = os.getenv("FINSYNC_AI_API_KEY", "").strip()
-    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_key = (
+        os.getenv("GEMINI_API_KEY") or os.getenv("AI_SERVICE_KEY") or ""
+    ).strip()
 
     if not (openai_url and openai_key) and not gemini_key:
         raise HTTPException(status_code=503, detail="Analysis provider is not configured")
@@ -129,9 +152,7 @@ def analyze(
     request: Request,
     x_internal_token: str | None = Header(default=None, alias="X-Internal-Token"),
 ) -> AdvisoryAnalyzeResponse:
-    expected = (
-        os.getenv("AI_SERVICE_TOKEN") or os.getenv("FINSYNC_SERVICE_KEY") or ""
-    ).strip()
+    expected = _resolve_expected_token()
     if not expected or not x_internal_token or not hmac.compare_digest(x_internal_token, expected):
         raise HTTPException(status_code=401, detail="Invalid internal service token")
 
