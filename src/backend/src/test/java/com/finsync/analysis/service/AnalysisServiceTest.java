@@ -256,6 +256,49 @@ class AnalysisServiceTest {
             .path("categoryReference").asText());
     }
 
+    @Test
+    void roundsThreeMonthVndBaselinesToZeroScaleWithoutArithmeticException() {
+        FinancialAnalysisRepository analyses = mock(FinancialAnalysisRepository.class);
+        WalletRepository wallets = mock(WalletRepository.class);
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        AiServiceClient ai = mock(AiServiceClient.class);
+        when(wallets.findActiveTimeZone(1L)).thenReturn(Optional.of("UTC"));
+        doAnswer(invocation -> {
+            String sql = invocation.getArgument(0);
+            RowCallbackHandler callback = invocation.getArgument(1);
+            if (sql.contains("GROUP BY t.category_id, c.name, c.type, t.type")) {
+                ResultSet row = mock(ResultSet.class);
+                when(row.getLong("category_id")).thenReturn(5L);
+                when(row.getString("category_name")).thenReturn("Food");
+                when(row.getString("category_type")).thenReturn("EXPENSE");
+                when(row.getString("type")).thenReturn("EXPENSE");
+                when(row.getBigDecimal("amount")).thenReturn(new BigDecimal("5000000"));
+                callback.processRow(row);
+            } else if (sql.contains("UNION ALL")) {
+                ResultSet row = mock(ResultSet.class);
+                when(row.getLong("category_id")).thenReturn(5L);
+                when(row.getBigDecimal("amount")).thenReturn(new BigDecimal("10000000"));
+                callback.processRow(row);
+            }
+            return null;
+        }).when(jdbc).query(
+            anyString(), org.mockito.ArgumentMatchers.<RowCallbackHandler>any(), any(Object[].class));
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(3);
+        when(jdbc.queryForObject(anyString(), eq(BigDecimal.class), any(Object[].class)))
+            .thenReturn(new BigDecimal("40000000"));
+        when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
+
+        AnalysisService service = new AnalysisService(
+            analyses, wallets, jdbc, ai, new AnalysisFallbackService(objectMapper), objectMapper);
+
+        var prepared = service.prepareForApplication(1L, LocalDate.of(2026, 11, 1), CurrencyCode.VND);
+
+        assertEquals(3, prepared.baselineMonths());
+        assertEquals("13333333", prepared.baselineIncome());
+        assertEquals("3333333", prepared.aiInputNode().path("categories").get(0)
+            .path("baselineAverage").asText());
+    }
+
     private FinancialAnalysisEntity suggestionAnalysis() throws Exception {
         LocalDate month = LocalDate.of(2026, 11, 1);
         ObjectNode result = objectMapper.createObjectNode();

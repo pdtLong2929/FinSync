@@ -33,6 +33,7 @@ data class TransactionUiState(
     val isDeletedForUndo: Boolean = false,
     val isEditorOpen: Boolean = false,
     val editorTransaction: Transaction? = null,
+    val editorPrefill: BankAlertPrefill? = null,
     val isSaving: Boolean = false,
     val editorError: String? = null,
     val groupMovementSources: List<GroupMovementSource> = emptyList(),
@@ -235,13 +236,32 @@ class TransactionViewModel(
             it.copy(
                 isEditorOpen = true,
                 editorTransaction = transaction,
+                editorPrefill = null,
+                editorError = null,
+            )
+        }
+    }
+
+    fun openEditorWithPrefill(prefill: BankAlertPrefill) {
+        mutableUiState.update {
+            it.copy(
+                isEditorOpen = true,
+                editorTransaction = null,
+                editorPrefill = prefill,
                 editorError = null,
             )
         }
     }
 
     fun closeEditor() {
-        mutableUiState.update { it.copy(isEditorOpen = false, editorTransaction = null, editorError = null) }
+        mutableUiState.update {
+            it.copy(
+                isEditorOpen = false,
+                editorTransaction = null,
+                editorPrefill = null,
+                editorError = null,
+            )
+        }
     }
 
     fun saveTransaction(draft: TransactionDraft) {
@@ -259,6 +279,7 @@ class TransactionViewModel(
                         isSaving = false,
                         isEditorOpen = false,
                         editorTransaction = null,
+                        editorPrefill = null,
                         selectedTransaction = if (editing == null) it.selectedTransaction else saved,
                         walletRefreshKey = it.walletRefreshKey + 1,
                     )

@@ -39,6 +39,7 @@ data class GroupUiState(
     val fundEntries: List<FundEntry> = emptyList(),
     val settlementError: String? = null,
     val settlementDraft: SettlementDraft? = null,
+    val reminderMessage: String? = null,
 )
 
 data class SettlementDraft(
@@ -310,6 +311,26 @@ class GroupViewModel(
         pendingSettlementKey = null
         pendingSettlementDraft = null
         _uiState.update { it.copy(settlementDraft = null, settlementError = null) }
+    }
+
+    fun sendDebtReminder(groupId: String, payerMemberId: String, receiverMemberId: String) {
+        val payerId = payerMemberId.toLongOrNull() ?: return
+        val receiverId = receiverMemberId.toLongOrNull() ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(reminderMessage = null, settlementError = null) }
+            try {
+                val res = repository.sendDebtReminder(groupId, payerId, receiverId)
+                _uiState.update { it.copy(reminderMessage = res.message) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(settlementError = e.toUserMessage()) }
+            }
+        }
+    }
+
+    fun clearReminderMessage() {
+        _uiState.update { it.copy(reminderMessage = null) }
     }
 
     fun clearForSignOut() {

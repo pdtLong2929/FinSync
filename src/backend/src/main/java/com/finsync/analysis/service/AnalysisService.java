@@ -303,8 +303,9 @@ public class AnalysisService {
               AND t.transaction_date BETWEEN ? AND ?
             """, BigDecimal.class, userId, currency.name(), baselineStart, monthStart.minusDays(1));
         if (baselineIncome == null) baselineIncome = BigDecimal.ZERO;
+        int scale = currency == CurrencyCode.VND ? 0 : 2;
         if (baselineMonths > 0) {
-            baselineIncome = baselineIncome.divide(BigDecimal.valueOf(baselineMonths), 2,
+            baselineIncome = baselineIncome.divide(BigDecimal.valueOf(baselineMonths), scale,
                 java.math.RoundingMode.HALF_UP);
         }
 
@@ -315,7 +316,7 @@ public class AnalysisService {
                 aggregate = new CategoryAggregate(id, categoryName(id), categoryType(id));
                 aggregates.put(id, aggregate);
             }
-            aggregate.baselineAverage = amount.divide(BigDecimal.valueOf(baselineDivisor), 2,
+            aggregate.baselineAverage = amount.divide(BigDecimal.valueOf(baselineDivisor), scale,
                 java.math.RoundingMode.HALF_UP);
         });
 

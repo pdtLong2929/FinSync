@@ -1,17 +1,28 @@
 package com.finsync.finance.dto;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
 @ControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(ApiDomainException.class)
+    public ResponseEntity<Map<String, Object>> handleDomainException(ApiDomainException ex) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", ex.getCode());
+        body.put("message", ex.getMessage());
+        body.put("detail", ex.getMessage());
+        body.putAll(ex.getDetails());
+        return ResponseEntity.status(ex.getStatus()).body(body);
+    }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleBadRequest(IllegalArgumentException ex) {

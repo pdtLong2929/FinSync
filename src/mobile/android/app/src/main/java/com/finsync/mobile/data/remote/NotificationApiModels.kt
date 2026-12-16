@@ -19,4 +19,5 @@ data class NotificationDestinationDto(
     val kind: String,
     val budgetId: String? = null,
     val currency: String? = null,
+    val groupId: String? = null,
 )

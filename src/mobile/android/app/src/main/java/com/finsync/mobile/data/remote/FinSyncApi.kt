@@ -343,4 +343,41 @@ interface FinSyncApi {
     suspend fun getNotificationDestination(
         @Path("notificationId") notificationId: String,
     ): NotificationDestinationDto = throw UnsupportedOperationException("Not implemented by fake API")
+
+    @GET("v1/users/me")
+    suspend fun getMyProfile(): UserProfileDto =
+        throw UnsupportedOperationException("Not implemented by fake API")
+
+    @retrofit2.http.PUT("v1/users/me")
+    suspend fun updateMyProfile(@Body request: UpdateProfileRequestDto): UserProfileDto =
+        throw UnsupportedOperationException("Not implemented by fake API")
+
+    @Multipart
+    @POST("v1/users/me/avatar")
+    suspend fun uploadMyAvatar(@Part file: okhttp3.MultipartBody.Part): UserProfileDto =
+        throw UnsupportedOperationException("Not implemented by fake API")
+
+    @Streaming
+    @GET("v1/users/me/avatar")
+    suspend fun downloadMyAvatar(): okhttp3.ResponseBody =
+        throw UnsupportedOperationException("Not implemented by fake API")
+
+    @POST("v1/users/me/change-password")
+    suspend fun changeMyPassword(@Body request: ChangePasswordRequestDto): Unit =
+        throw UnsupportedOperationException("Not implemented by fake API")
+
+    @POST("v1/groups/{groupId}/balances/remind")
+    suspend fun sendGroupDebtReminder(
+        @Path("groupId") groupId: String,
+        @Body request: DebtReminderRequestDto,
+    ): DebtReminderResultDto = throw UnsupportedOperationException("Not implemented by fake API")
+
+    @GET("v1/group-reminders/notifications/{notificationId}")
+    suspend fun getGroupNotificationDestination(
+        @Path("notificationId") notificationId: String,
+    ): GroupNotificationDestinationDto = throw UnsupportedOperationException("Not implemented by fake API")
+
+    @POST("v1/notifications/parse-bank-alert")
+    suspend fun parseBankAlert(@Body request: BankAlertParseRequestDto): BankAlertParseResponseDto =
+        throw UnsupportedOperationException("Not implemented by fake API")
 }

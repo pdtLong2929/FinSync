@@ -32,6 +32,9 @@ public class NotificationEntity {
     @Column(name = "budget_id")
     private Long budgetId;
 
+    @Column(name = "group_id")
+    private Long groupId;
+
     @Column(name = "dedup_key", nullable = false, length = 200)
     private String dedupKey;
 
@@ -92,6 +95,10 @@ public class NotificationEntity {
 
     public Long getBudgetId() {
         return budgetId;
+    }
+
+    public Long getGroupId() {
+        return groupId;
     }
 
     public String getDedupKey() {

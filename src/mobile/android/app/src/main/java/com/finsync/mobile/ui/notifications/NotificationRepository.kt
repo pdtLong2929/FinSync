@@ -13,6 +13,14 @@ class NotificationRepository(private val api: FinSyncApi = ApiClient.api) {
         api.markNotificationRead(notificationId)
     }
 
-    suspend fun resolveDestination(notificationId: String): NotificationDestinationDto =
-        api.getNotificationDestination(notificationId)
+    suspend fun resolveDestination(notificationId: String): NotificationDestinationDto {
+        val base = api.getNotificationDestination(notificationId)
+        if (base.kind != "NONE") return base
+        val groupDest = runCatching { api.getGroupNotificationDestination(notificationId) }.getOrNull()
+        return if (groupDest != null && groupDest.kind == "GROUP_BALANCES" && !groupDest.groupId.isNullOrBlank()) {
+            NotificationDestinationDto(kind = "GROUP_BALANCES", groupId = groupDest.groupId)
+        } else {
+            base
+        }
+    }
 }

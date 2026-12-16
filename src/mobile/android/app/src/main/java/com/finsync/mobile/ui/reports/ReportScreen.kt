@@ -2,48 +2,18 @@ package com.finsync.mobile.ui.reports
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.finsync.mobile.domain.model.Category
 import com.finsync.mobile.domain.model.Transaction
+import com.finsync.mobile.ui.components.*
+import com.finsync.mobile.ui.theme.DockTokens
+import com.finsync.mobile.ui.theme.LiquidTokens
+import com.finsync.mobile.ui.theme.Space
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -111,16 +85,13 @@ fun ReportScreen(
     }
 
     Scaffold(
+        modifier = Modifier.liquidAtmosphere(),
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text("Reports") },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.testTag("report-back")) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    }
-                },
+            LiquidTopHeader(
+                title = "Reports",
+                onBack = onBack,
+                backTestTag = "report-back",
             )
         },
     ) { innerPadding ->
@@ -128,28 +99,45 @@ fun ReportScreen(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = Space.medium, vertical = Space.small),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TabRow(selectedTabIndex = selectedTabIndex) {
+            // Segmented glass pill selector matching UC-CLI-09_BF_01_CompareReport.png
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 ReportTab.entries.forEachIndexed { index, tab ->
-                    Tab(
-                        selected = selectedTabIndex == index,
-                        onClick = {
-                            selectedTabIndex = index
-                            val from = runCatching { LocalDate.parse(fromText.trim()) }.getOrNull()
-                            val to = runCatching { LocalDate.parse(toText.trim()) }.getOrNull()
-                            if (from != null && to != null) {
-                                triggerLoad(index, selectedCurrency, from, to)
+                    val active = selectedTabIndex == index
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .then(if (active) Modifier.clip(RoundedCornerShape(50)).liquidSelected(action = true) else Modifier.liquidGlass(RoundedCornerShape(50), 2.dp))
+                            .clickable {
+                                selectedTabIndex = index
+                                val from = runCatching { LocalDate.parse(fromText.trim()) }.getOrNull()
+                                val to = runCatching { LocalDate.parse(toText.trim()) }.getOrNull()
+                                if (from != null && to != null) {
+                                    triggerLoad(index, selectedCurrency, from, to)
+                                }
                             }
-                        },
-                        text = { Text(tab.label) },
-                        modifier = Modifier.testTag("report-tab-${tab.name.lowercase()}"),
-                    )
+                            .testTag("report-tab-${tab.name.lowercase()}"),
+                        shape = RoundedCornerShape(50),
+                        color = Color.Transparent,
+                    ) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                tab.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (active) DockTokens.onAction else LiquidTokens.ink,
+                            )
+                        }
+                    }
                 }
             }
 
-            // Currency selector
+            // Currency + Category filter row
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf("VND", "USD").forEach { currency ->
                     FilterChip(
@@ -171,7 +159,7 @@ fun ReportScreen(
                         val selectedLabel = selectedCategoryId?.let { id ->
                             expenseCategories.firstOrNull { it.id == id.toString() }?.name
                         } ?: "All categories"
-                        OutlinedTextField(
+                        ChromeTextField(
                             value = selectedLabel,
                             onValueChange = {},
                             readOnly = true,
@@ -206,38 +194,39 @@ fun ReportScreen(
                 }
             }
 
-            // Date range filters
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = fromText,
-                    onValueChange = { fromText = it },
-                    label = { Text("From") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f).testTag("report-date-from"),
-                )
-                OutlinedTextField(
-                    value = toText,
-                    onValueChange = { toText = it },
-                    label = { Text("To") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f).testTag("report-date-to"),
-                )
-                Button(
-                    onClick = { applyCurrentFilters() },
-                    modifier = Modifier.testTag("report-apply-filter"),
-                ) {
-                    Text("Apply")
+            // Date range filters inside LiquidCard
+            LiquidCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ChromeTextField(
+                        value = fromText,
+                        onValueChange = { fromText = it },
+                        label = { Text("From") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("report-date-from"),
+                    )
+                    ChromeTextField(
+                        value = toText,
+                        onValueChange = { toText = it },
+                        label = { Text("To") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("report-date-to"),
+                    )
+                    ChromeButton(
+                        onClick = { applyCurrentFilters() },
+                        modifier = Modifier.testTag("report-apply-filter"),
+                    ) {
+                        Text("Apply")
+                    }
                 }
-            }
-
-            val rangeError = parseError ?: state.dateRangeError
-            if (rangeError != null) {
-                Text(
-                    text = rangeError,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.testTag("report-date-error"),
-                )
+                val rangeError = parseError ?: state.dateRangeError
+                if (rangeError != null) {
+                    Text(
+                        text = rangeError,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("report-date-error"),
+                    )
+                }
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
@@ -245,11 +234,13 @@ fun ReportScreen(
                     is ReportUiState.Idle -> {
                         Text(
                             "Select a period and tap Apply to view reports.",
+                            color = LiquidTokens.mutedLight,
                             modifier = Modifier.align(Alignment.Center).testTag("report-idle"),
                         )
                     }
                     is ReportUiState.Loading -> {
                         CircularProgressIndicator(
+                            color = LiquidTokens.violet,
                             modifier = Modifier.align(Alignment.Center).testTag("report-loading"),
                         )
                     }
@@ -259,8 +250,10 @@ fun ReportScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(displayReportState.message, color = MaterialTheme.colorScheme.error)
-                            Button(onClick = { applyCurrentFilters() }) { Text("Retry") }
+                            FinanceCard {
+                                Text(displayReportState.message, color = MaterialTheme.colorScheme.error)
+                                ChromeButton(onClick = { applyCurrentFilters() }) { Text("Retry") }
+                            }
                         }
                     }
                     is ReportUiState.CategoryReport -> {
@@ -309,6 +302,7 @@ private fun CategoryReportContent(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 "No spending data for this period.",
+                color = LiquidTokens.mutedLight,
                 modifier = Modifier.testTag("report-category-empty"),
             )
         }
@@ -320,45 +314,32 @@ private fun CategoryReportContent(
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LazyColumn(
             modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = Space.large),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(items, key = { it.categoryId }) { item ->
                 val fraction = (item.total.toDouble() / maxTotal).coerceIn(0.05, 1.0).toFloat()
-                Card(
+                LiquidCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onCategoryClick(item.categoryId) }
                         .testTag("report-category-item-${item.categoryId}"),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(item.categoryName, fontWeight = FontWeight.SemiBold)
-                            Text("${item.currency} ${item.total.toPlainString()}")
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    RoundedCornerShape(4.dp),
-                                ),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(fraction)
-                                    .height(8.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.primary,
-                                        RoundedCornerShape(4.dp),
-                                    ),
-                            )
+                        CategoryBadgeIcon(item.categoryName)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(item.categoryName, fontWeight = FontWeight.SemiBold, color = LiquidTokens.ink)
+                                Text("${item.currency} ${item.total.toPlainString()}", fontWeight = FontWeight.Bold, color = LiquidTokens.ink)
+                            }
+                            MetalProgress(progress = { fraction })
                         }
                     }
                 }
@@ -379,52 +360,52 @@ private fun ReportDrillDownCard(
     drillDown: DrillDownState,
     onDismiss: () -> Unit,
 ) {
-    Card(
+    FinanceCard(
+        emphasized = true,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("report-drilldown-panel"),
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Matching transactions", fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = onDismiss) { Text("Close") }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Matching transactions", fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+        when {
+            drillDown.isLoading -> {
+                CircularProgressIndicator(modifier = Modifier.testTag("report-drilldown-loading"))
             }
-            when {
-                drillDown.isLoading -> {
-                    CircularProgressIndicator(modifier = Modifier.testTag("report-drilldown-loading"))
-                }
-                drillDown.error != null -> {
-                    Text(drillDown.error, color = MaterialTheme.colorScheme.error)
-                }
-                drillDown.transactions.isEmpty() -> {
-                    Text(
-                        "No matching transactions.",
-                        modifier = Modifier.testTag("report-drilldown-empty"),
-                    )
-                }
-                else -> {
-                    LazyColumn(modifier = Modifier.height(180.dp)) {
-                        items(drillDown.transactions, key = { it.id }) { tx: Transaction ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .testTag("report-drilldown-tx-${tx.id}"),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column {
-                                    Text(tx.title, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        tx.transactionDate.toString(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                                Text("${tx.amount.currency} ${tx.amount.amount}")
+            drillDown.error != null -> {
+                Text(drillDown.error, color = MaterialTheme.colorScheme.error)
+            }
+            drillDown.transactions.isEmpty() -> {
+                Text(
+                    "No matching transactions.",
+                    modifier = Modifier.testTag("report-drilldown-empty"),
+                )
+            }
+            else -> {
+                LazyColumn(modifier = Modifier.height(180.dp)) {
+                    items(drillDown.transactions, key = { it.id }) { tx: Transaction ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .testTag("report-drilldown-tx-${tx.id}"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column {
+                                Text(tx.title, fontWeight = FontWeight.Medium)
+                                Text(
+                                    tx.transactionDate.toString(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LiquidTokens.mutedLight,
+                                )
                             }
+                            Text("${tx.amount.currency} ${tx.amount.amount}", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -446,46 +427,80 @@ private fun CompareReportContent(
         val sign = if (growthPercent > 0) "+" else ""
         "$sign${"%.1f".format(growthPercent)}%"
     }
+    val maxVal = maxOf(current.toDouble(), previous.toDouble()).takeIf { it > 0.0 } ?: 1.0
+    val prevFraction = (previous.toDouble() / maxVal).coerceIn(0.06, 1.0).toFloat()
+    val currFraction = (current.toDouble() / maxVal).coerceIn(0.06, 1.0).toFloat()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        LiquidCard(foil = true) {
+            Text("Period comparison", style = MaterialTheme.typography.titleMedium, color = LiquidTokens.ink)
+            Row(
+                Modifier.fillMaxWidth().height(120.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    Box(
+                        Modifier
+                            .width(48.dp)
+                            .fillMaxHeight(prevFraction * 0.78f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(LiquidTokens.silver),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text("Previous", style = MaterialTheme.typography.labelSmall, color = LiquidTokens.mutedLight)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    Box(
+                        Modifier
+                            .width(48.dp)
+                            .fillMaxHeight(currFraction * 0.78f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.verticalGradient(listOf(LiquidTokens.cyan, LiquidTokens.violet))),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text("Current", style = MaterialTheme.typography.labelSmall, color = LiquidTokens.violet)
+                }
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Card(modifier = Modifier.weight(1f).testTag("report-compare-current")) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Current period", style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        "$currency ${current.toPlainString()}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+            LiquidCard(modifier = Modifier.weight(1f).testTag("report-compare-current")) {
+                Text("Current period", style = MaterialTheme.typography.labelMedium, color = LiquidTokens.mutedLight)
+                Text(
+                    "$currency ${current.toPlainString()}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LiquidTokens.ink,
+                )
             }
-            Card(modifier = Modifier.weight(1f).testTag("report-compare-previous")) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Previous period", style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        "$currency ${previous.toPlainString()}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+            LiquidCard(modifier = Modifier.weight(1f).testTag("report-compare-previous")) {
+                Text("Previous period", style = MaterialTheme.typography.labelMedium, color = LiquidTokens.mutedLight)
+                Text(
+                    "$currency ${previous.toPlainString()}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LiquidTokens.ink,
+                )
             }
         }
-        Card(modifier = Modifier.fillMaxWidth()) {
+        FinanceCard(emphasized = true) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Growth rate", fontWeight = FontWeight.SemiBold)
+                Text("Growth rate", fontWeight = FontWeight.SemiBold, color = LiquidTokens.ink)
                 Text(
                     growthLabel,
                     fontWeight = FontWeight.Bold,
+                    color = LiquidTokens.violet,
                     modifier = Modifier
                         .testTag("report-compare-growth")
                         .semantics { contentDescription = "Growth rate $growthLabel" },
@@ -504,6 +519,7 @@ private fun TrendReportContent(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 "No trend data for this period.",
+                color = LiquidTokens.mutedLight,
                 modifier = Modifier.testTag("report-trend-empty"),
             )
         }
@@ -515,57 +531,33 @@ private fun TrendReportContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = Space.large),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(items, key = { it.month.toString() }) { item ->
             val incomeFraction = (item.income.toDouble() / maxVal).coerceIn(0.0, 1.0).toFloat()
             val expenseFraction = (item.expense.toDouble() / maxVal).coerceIn(0.0, 1.0).toFloat()
-            Card(
+            LiquidCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("report-trend-item-${item.month}"),
             ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(item.month.toString(), fontWeight = FontWeight.SemiBold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Income", modifier = Modifier.width(68.dp), style = MaterialTheme.typography.bodySmall)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(8.dp)
-                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp)),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(incomeFraction)
-                                    .height(8.dp)
-                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)),
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text("$currency ${item.income.toPlainString()}", style = MaterialTheme.typography.bodySmall)
+                Text(item.month.toString(), fontWeight = FontWeight.SemiBold, color = LiquidTokens.ink)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Income", modifier = Modifier.width(68.dp), style = MaterialTheme.typography.bodySmall, color = LiquidTokens.mutedLight)
+                    Box(Modifier.weight(1f)) {
+                        MetalProgress(progress = { incomeFraction }, accent = LiquidTokens.incomeLight)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Expense", modifier = Modifier.width(68.dp), style = MaterialTheme.typography.bodySmall)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(8.dp)
-                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp)),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(expenseFraction)
-                                    .height(8.dp)
-                                    .background(MaterialTheme.colorScheme.error, RoundedCornerShape(4.dp)),
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text("$currency ${item.expense.toPlainString()}", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(8.dp))
+                    Text("$currency ${item.income.toPlainString()}", style = MaterialTheme.typography.bodySmall, color = LiquidTokens.incomeLight)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Expense", modifier = Modifier.width(68.dp), style = MaterialTheme.typography.bodySmall, color = LiquidTokens.mutedLight)
+                    Box(Modifier.weight(1f)) {
+                        MetalProgress(progress = { expenseFraction }, accent = LiquidTokens.chartRose)
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Text("$currency ${item.expense.toPlainString()}", style = MaterialTheme.typography.bodySmall, color = LiquidTokens.expenseLight)
                 }
             }
         }

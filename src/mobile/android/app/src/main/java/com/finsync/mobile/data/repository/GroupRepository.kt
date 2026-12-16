@@ -2,6 +2,8 @@ package com.finsync.mobile.data.repository
 
 import com.finsync.mobile.data.remote.AddMemberDto
 import com.finsync.mobile.data.remote.ApiClient
+import com.finsync.mobile.data.remote.DebtReminderRequestDto
+import com.finsync.mobile.data.remote.DebtReminderResultDto
 import com.finsync.mobile.data.remote.FinSyncApi
 import com.finsync.mobile.data.remote.GroupCreateDto
 import com.finsync.mobile.data.remote.GroupDto
@@ -123,6 +125,15 @@ class GroupRepository(
 
     suspend fun getGroupBalances(groupId: String): GroupBalances =
         api.getGroupBalances(groupId).toDomain()
+
+    suspend fun sendDebtReminder(
+        groupId: String,
+        payerMemberId: Long,
+        receiverMemberId: Long,
+    ): DebtReminderResultDto = api.sendGroupDebtReminder(
+        groupId,
+        DebtReminderRequestDto(payerMemberId, receiverMemberId),
+    )
 
     suspend fun createSettlement(groupId: String, idempotencyKey: String,
                                  payerMemberId: Long, receiverMemberId: Long,

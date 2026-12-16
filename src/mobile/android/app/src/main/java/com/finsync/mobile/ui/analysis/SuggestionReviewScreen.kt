@@ -1,35 +1,20 @@
 package com.finsync.mobile.ui.analysis
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.finsync.mobile.data.remote.AnalysisDto
 import com.finsync.mobile.data.remote.AnalysisSuggestionDto
+import com.finsync.mobile.ui.components.*
+import com.finsync.mobile.ui.theme.LiquidTokens
 import java.math.BigDecimal
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SuggestionReviewScreen(
     analysis: AnalysisDto?,
@@ -38,31 +23,58 @@ fun SuggestionReviewScreen(
     onApply: (List<AnalysisSuggestionDto>, Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
-    var selectedIds by remember(analysis?.id) { mutableStateOf(emptySet<Long>()) }
-    var confirmed by remember(analysis?.id) { mutableStateOf(false) }
     val suggestions = analysis?.result?.budgetSuggestions.orEmpty()
+    var selectedIds by remember(analysis?.id) {
+        mutableStateOf(suggestions.map { it.categoryId }.toSet())
+    }
+    var confirmed by remember(analysis?.id) { mutableStateOf(false) }
     val selected = suggestions.filter { it.categoryId in selectedIds }
     val selectedTotal = selected.sumOf { it.suggestedLimit.amount.toBigDecimalOrNull() ?: BigDecimal.ZERO }
     val reserve = analysis?.result?.savingsReserve?.amount?.toBigDecimalOrNull() ?: BigDecimal.ZERO
     val baselineIncome = analysis?.result?.baselineIncome?.amount?.toBigDecimalOrNull() ?: BigDecimal.ZERO
     val exceedsIncome = selectedTotal.add(reserve) > baselineIncome
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Review suggestions") }) }) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (analysis == null) {
-                item { Text("No analysis is available.", modifier = Modifier.testTag("review-empty")) }
+    LiquidPage(
+        title = "Recommended Budget",
+        onBack = onBack,
+        backTestTag = "review-back",
+        trailing = {
+            if (analysis != null) {
+                StatusPill(analysis.source, accent = analysis.source == "AI", warning = analysis.source != "AI")
             }
-            items(suggestions, key = { it.categoryId }) { suggestion ->
-                Card(Modifier.fillMaxWidth().testTag("review-suggestion-${suggestion.categoryId}")) {
+        },
+    ) {
+        if (analysis == null) {
+            item {
+                LiquidCard {
+                    Text(
+                        "No analysis is available.",
+                        color = LiquidTokens.mutedLight,
+                        modifier = Modifier.testTag("review-empty"),
+                    )
+                }
+            }
+        }
+        suggestions.forEach { suggestion ->
+            item(key = suggestion.categoryId) {
+                val isChecked = suggestion.categoryId in selectedIds
+                LiquidCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            selectedIds = if (isChecked) selectedIds - suggestion.categoryId
+                            else selectedIds + suggestion.categoryId
+                            confirmed = false
+                        }
+                        .testTag("review-suggestion-${suggestion.categoryId}"),
+                ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(12.dp),
+                        Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Checkbox(
-                            checked = suggestion.categoryId in selectedIds,
+                            checked = isChecked,
                             onCheckedChange = { checked ->
                                 selectedIds = if (checked) selectedIds + suggestion.categoryId
                                 else selectedIds - suggestion.categoryId
@@ -70,16 +82,24 @@ fun SuggestionReviewScreen(
                             },
                             modifier = Modifier.testTag("review-select-${suggestion.categoryId}"),
                         )
-                        Column {
-                            Text(suggestion.categoryName)
-                            Text("${suggestion.currency} ${suggestion.suggestedLimit.amount}")
-                            Text(suggestion.explanation)
+                        Column(Modifier.weight(1f)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(suggestion.categoryName, fontWeight = FontWeight.SemiBold, color = LiquidTokens.ink)
+                                Text(
+                                    "${suggestion.currency} ${suggestion.suggestedLimit.amount}",
+                                    fontWeight = FontWeight.Bold,
+                                    color = LiquidTokens.violet,
+                                )
+                            }
+                            Text(suggestion.explanation, style = MaterialTheme.typography.bodySmall, color = LiquidTokens.mutedLight)
                         }
                     }
                 }
             }
-            if (exceedsIncome) {
-                item {
+        }
+        if (exceedsIncome) {
+            item {
+                FinanceCard(emphasized = true) {
                     Row(
                         Modifier.fillMaxWidth().testTag("review-over-income-confirmation"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -89,27 +109,40 @@ fun SuggestionReviewScreen(
                             onCheckedChange = { confirmed = it },
                             modifier = Modifier.testTag("review-confirm-over-income"),
                         )
-                        Text("I confirm selected budgets and reserve exceed baseline income.")
+                        Text(
+                            "I confirm selected budgets and reserve exceed baseline income.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LiquidTokens.ink,
+                        )
                     }
                 }
             }
-            error?.let { item { Text(it, modifier = Modifier.testTag("review-error")) } }
+        }
+        error?.let { err ->
             item {
+                FinanceCard {
+                    Text(err, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("review-error"))
+                }
+            }
+        }
+        item {
+            LiquidCard(foil = true) {
                 Text(
                     "Selected total: ${analysis?.currency ?: ""} $selectedTotal + reserve $reserve; " +
                         "baseline income $baselineIncome",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LiquidTokens.ink,
                     modifier = Modifier.testTag("review-totals"),
                 )
-            }
-            item {
-                Button(
+                ChromeButton(
                     enabled = !isSaving && selected.isNotEmpty() && (!exceedsIncome || confirmed),
                     onClick = { onApply(selected, exceedsIncome && confirmed) },
                     modifier = Modifier.fillMaxWidth().testTag("review-apply"),
                 ) { Text(if (isSaving) "Applying…" else "Confirm and apply") }
-            }
-            item {
-                OutlinedButton(onClick = onBack, modifier = Modifier.testTag("review-back")) {
+                MetalOutlineButton(
+                    onClick = onBack,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text("Back")
                 }
             }

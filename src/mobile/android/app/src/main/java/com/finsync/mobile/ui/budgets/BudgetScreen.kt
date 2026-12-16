@@ -2,55 +2,21 @@ package com.finsync.mobile.ui.budgets
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +26,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.finsync.mobile.domain.model.Category
 import com.finsync.mobile.domain.model.Transaction
+import com.finsync.mobile.ui.components.*
+import com.finsync.mobile.ui.theme.DockTokens
+import com.finsync.mobile.ui.theme.LiquidTokens
+import com.finsync.mobile.ui.theme.Space
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -85,27 +55,25 @@ fun BudgetScreen(
     var editingBudget by remember { mutableStateOf<BudgetStatusItem?>(null) }
 
     Scaffold(
+        modifier = Modifier.liquidAtmosphere(),
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text("Budgets") },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.testTag("budget-back")) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    }
-                },
-                actions = {
+            LiquidTopHeader(
+                title = "Budgets",
+                onBack = onBack,
+                backTestTag = "budget-back",
+                trailing = {
                     if (onCurrencyChange != null) {
-                        listOf("VND", "USD").forEach { cur ->
-                            FilterChip(
-                                selected = defaultCurrency == cur,
-                                onClick = { onCurrencyChange(cur) },
-                                label = { Text(cur) },
-                                modifier = Modifier
-                                    .padding(end = 4.dp)
-                                    .testTag("budget-currency-$cur"),
-                            )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("VND", "USD").forEach { cur ->
+                                val selected = defaultCurrency == cur
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onCurrencyChange(cur) },
+                                    label = { Text(cur) },
+                                    modifier = Modifier.testTag("budget-currency-$cur"),
+                                )
+                            }
                         }
                     }
                 },
@@ -117,6 +85,9 @@ fun BudgetScreen(
                     editingBudget = null
                     showSheet = true
                 },
+                containerColor = LiquidTokens.violet,
+                contentColor = DockTokens.onAction,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.testTag("budget-fab"),
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Create budget")
@@ -127,6 +98,7 @@ fun BudgetScreen(
             when {
                 state.isLoading -> {
                     CircularProgressIndicator(
+                        color = LiquidTokens.violet,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .testTag("budget-loading"),
@@ -137,9 +109,10 @@ fun BudgetScreen(
                         modifier = Modifier.align(Alignment.Center).padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(state.error, color = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = onLoadBudgets) { Text("Retry") }
+                        FinanceCard {
+                            Text(state.error, color = MaterialTheme.colorScheme.error)
+                            ChromeButton(onClick = onLoadBudgets) { Text("Retry") }
+                        }
                     }
                 }
                 state.budgets.isEmpty() -> {
@@ -149,29 +122,35 @@ fun BudgetScreen(
                             .padding(16.dp)
                             .testTag("budget-empty-state"),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            "No budgets set",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.semantics {
-                                contentDescription = "No budgets set"
-                            },
-                        )
-                        Button(
-                            onClick = { showSheet = true },
-                            modifier = Modifier.testTag("budget-add-first"),
-                        ) {
-                            Text("Add a budget")
+                        LiquidCard {
+                            Text(
+                                "No budgets set",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = LiquidTokens.ink,
+                                modifier = Modifier.semantics {
+                                    contentDescription = "No budgets set"
+                                },
+                            )
+                            Text(
+                                "Set monthly or weekly category limits to get 80% and 100% alerts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LiquidTokens.mutedLight,
+                            )
+                            ChromeButton(
+                                onClick = { showSheet = true },
+                                modifier = Modifier.fillMaxWidth().testTag("budget-add-first"),
+                            ) {
+                                Text("Add a budget")
+                            }
                         }
                     }
                 }
                 else -> {
                     LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = Space.medium),
+                        contentPadding = PaddingValues(top = Space.small, bottom = Space.fabClearance),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(state.budgets, key = { it.id }) { budget ->
                             BudgetCard(
@@ -187,7 +166,6 @@ fun BudgetScreen(
                 }
             }
 
-            // Drill-down panel
             if (state.drillDownTransactions != null || state.isDrillDownLoading || state.drillDownError != null) {
                 DrillDownPanel(
                     transactions = state.drillDownTransactions.orEmpty(),
@@ -206,6 +184,7 @@ fun BudgetScreen(
                 scope.launch { sheetState.hide() }
             },
             sheetState = sheetState,
+            containerColor = LiquidTokens.pearl,
         ) {
             BudgetEditorSheet(
                 editing = editingBudget,
@@ -239,7 +218,11 @@ private fun BudgetCard(
 ) {
     val isOverBudget = budget.percentage >= 100.0
     val isNear80 = budget.percentage >= 80.0 && !isOverBudget
-    val barColor = if (isOverBudget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val barBrush = if (isOverBudget) {
+        Brush.horizontalGradient(listOf(LiquidTokens.chartRose, LiquidTokens.expenseLight))
+    } else {
+        Brush.horizontalGradient(listOf(LiquidTokens.lavender, LiquidTokens.violet))
+    }
     val barFraction = (budget.percentage / 100.0).coerceAtMost(1.0).toFloat()
     val percentText = if (budget.percentage % 1.0 == 0.0) {
         "${budget.percentage.toInt()}%"
@@ -247,81 +230,103 @@ private fun BudgetCard(
         "${"%.1f".format(budget.percentage)}%"
     }
 
-    Card(
+    LiquidCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("budget-card-${budget.id}"),
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(budget.categoryName, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (isOverBudget) {
-                        Badge(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.semantics { contentDescription = "Over budget" },
-                        ) { Text("100%+") }
-                    } else if (isNear80) {
-                        Badge(
-                            containerColor = Color(0xFFFF9800),
-                            modifier = Modifier.semantics { contentDescription = "Near budget limit" },
-                        ) { Text("80%+") }
-                    }
-                    Text(
-                        budget.periodType,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
+                CategoryBadgeIcon(budget.categoryName)
+                Column {
+                    Text(budget.categoryName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, color = LiquidTokens.ink)
+                    Text("Period: ${budget.periodStart} – ${budget.periodEnd}", style = MaterialTheme.typography.bodySmall, color = LiquidTokens.mutedLight)
                 }
             }
-            Text("Period: ${budget.periodStart} – ${budget.periodEnd}", style = MaterialTheme.typography.bodySmall)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column {
-                    Text("Limit: ${budget.currency} ${budget.limitAmount.toPlainString()}")
-                    Text("Spent: ${budget.currency} ${budget.spentAmount.toPlainString()}")
-                    val remaining = budget.limitAmount - budget.spentAmount
-                    Text(
-                        "Remaining: ${budget.currency} ${remaining.toPlainString()}",
-                        color = if (remaining < BigDecimal.ZERO) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { contentDescription = "Remaining: ${remaining.toPlainString()} ${budget.currency}" },
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (isOverBudget) {
+                    StatusPill(
+                        "100%+",
+                        error = true,
+                        modifier = Modifier.semantics { contentDescription = "Over budget" },
+                    )
+                } else if (isNear80) {
+                    StatusPill(
+                        "80%+",
+                        warning = true,
+                        modifier = Modifier.semantics { contentDescription = "Near budget limit" },
                     )
                 }
+                StatusPill(budget.periodType)
+            }
+        }
+
+        HorizontalDivider(color = LiquidTokens.lineLight)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Limit: ${budget.currency} ${budget.limitAmount.toPlainString()}", style = MaterialTheme.typography.bodyMedium, color = LiquidTokens.ink)
+                Text("Spent: ${budget.currency} ${budget.spentAmount.toPlainString()}", style = MaterialTheme.typography.bodySmall, color = LiquidTokens.mutedLight)
+                val remaining = budget.limitAmount - budget.spentAmount
+                Text(
+                    "Remaining: ${budget.currency} ${remaining.toPlainString()}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (remaining < BigDecimal.ZERO) MaterialTheme.colorScheme.error else LiquidTokens.incomeLight,
+                    modifier = Modifier.semantics { contentDescription = "Remaining: ${remaining.toPlainString()} ${budget.currency}" },
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .liquidGlass(CircleShape, 2.dp, if (isOverBudget) LiquidTokens.pinkTile else LiquidTokens.lilacTile),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
                     percentText,
-                    color = if (isOverBudget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    color = if (isOverBudget) MaterialTheme.colorScheme.error else LiquidTokens.ink,
                     fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.semantics { contentDescription = "Budget percentage: $percentText" },
                 )
             }
-            // Progress bar
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(50))
+                .background(LiquidTokens.lilacTile)
+                .testTag("budget-bar-${budget.id}"),
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                    .testTag("budget-bar-${budget.id}"),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(barFraction)
-                        .height(8.dp)
-                        .background(barColor, shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                        .semantics { contentDescription = "Budget usage bar" },
-                )
-            }
-            TextButton(
-                onClick = onDrillDown,
-                modifier = Modifier.testTag("budget-drilldown-${budget.id}"),
-            ) {
-                Text("View transactions")
-            }
+                    .fillMaxWidth(barFraction)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(barBrush)
+                    .semantics { contentDescription = "Budget usage bar" },
+            )
+        }
+
+        TextButton(
+            onClick = onDrillDown,
+            modifier = Modifier.testTag("budget-drilldown-${budget.id}"),
+        ) {
+            Text("View transactions", color = LiquidTokens.violet)
         }
     }
 }
@@ -353,17 +358,17 @@ private fun BudgetEditorSheet(
     ) {
         Text(
             if (editing == null) "New Budget" else "Edit Budget",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
+            color = LiquidTokens.ink,
         )
 
         if (editing == null) {
-            // Category dropdown
             ExposedDropdownMenuBox(
                 expanded = categoryMenuExpanded,
                 onExpandedChange = { categoryMenuExpanded = it },
                 modifier = Modifier.testTag("budget-category-menu"),
             ) {
-                OutlinedTextField(
+                ChromeTextField(
                     value = selectedCategory?.name ?: "Select category",
                     onValueChange = {},
                     label = { Text("Category") },
@@ -391,13 +396,12 @@ private fun BudgetEditorSheet(
                 }
             }
 
-            // Period type
             ExposedDropdownMenuBox(
                 expanded = periodMenuExpanded,
                 onExpandedChange = { periodMenuExpanded = it },
                 modifier = Modifier.testTag("budget-period-type-menu"),
             ) {
-                OutlinedTextField(
+                ChromeTextField(
                     value = periodType,
                     onValueChange = {},
                     label = { Text("Period type") },
@@ -425,8 +429,7 @@ private fun BudgetEditorSheet(
                 }
             }
 
-            // Period start
-            OutlinedTextField(
+            ChromeTextField(
                 value = periodStartText,
                 onValueChange = { periodStartText = it },
                 label = { Text("Period start (YYYY-MM-DD)") },
@@ -437,8 +440,7 @@ private fun BudgetEditorSheet(
             )
         }
 
-        // Limit
-        OutlinedTextField(
+        ChromeTextField(
             value = limitText,
             onValueChange = { limitText = it },
             label = { Text("Limit amount") },
@@ -454,21 +456,21 @@ private fun BudgetEditorSheet(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
+            ChromeButton(
                 onClick = {
                     val limit = limitText.toBigDecimalOrNull()
                     if (limit == null || limit <= BigDecimal.ZERO) {
                         validationError = "Enter a valid limit greater than 0."
-                        return@Button
+                        return@ChromeButton
                     }
                     if (editing != null) {
                         validationError = null
                         onUpdateLimit(limit)
                     } else {
                         val category = selectedCategory
-                        if (category == null) { validationError = "Select a category."; return@Button }
+                        if (category == null) { validationError = "Select a category."; return@ChromeButton }
                         val start = runCatching { LocalDate.parse(periodStartText.trim()) }.getOrNull()
-                        if (start == null) { validationError = "Enter a valid period start date."; return@Button }
+                        if (start == null) { validationError = "Enter a valid period start date."; return@ChromeButton }
                         validationError = null
                         onSave(category.id.toLong(), defaultCurrency, periodType, start, limit)
                     }
@@ -494,39 +496,38 @@ private fun DrillDownPanel(
     error: String?,
     onDismiss: () -> Unit,
 ) {
-    Card(
+    FinanceCard(
+        emphasized = true,
         modifier = Modifier
             .fillMaxWidth()
             .padding(12.dp)
             .testTag("budget-drilldown-panel"),
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Transactions", fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = onDismiss) { Text("Close") }
-            }
-            when {
-                isLoading -> CircularProgressIndicator(modifier = Modifier.testTag("drilldown-loading"))
-                error != null -> Text(error, color = MaterialTheme.colorScheme.error)
-                transactions.isEmpty() -> Text(
-                    "No transactions in this period.",
-                    modifier = Modifier.testTag("drilldown-empty"),
-                )
-                else -> LazyColumn(modifier = Modifier.height(240.dp)) {
-                    items(transactions, key = { it.id }) { tx ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .testTag("drilldown-tx-${tx.id}"),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column {
-                                Text(tx.title, fontWeight = FontWeight.Medium)
-                                Text(tx.transactionDate.toString(), style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text("${tx.amount.currency} ${tx.amount.amount}")
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Transactions", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+        when {
+            isLoading -> CircularProgressIndicator(modifier = Modifier.testTag("drilldown-loading"))
+            error != null -> Text(error, color = MaterialTheme.colorScheme.error)
+            transactions.isEmpty() -> Text(
+                "No transactions in this period.",
+                modifier = Modifier.testTag("drilldown-empty"),
+            )
+            else -> LazyColumn(modifier = Modifier.height(240.dp)) {
+                items(transactions, key = { it.id }) { tx ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp)
+                            .testTag("drilldown-tx-${tx.id}"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column {
+                            Text(tx.title, fontWeight = FontWeight.Medium)
+                            Text(tx.transactionDate.toString(), style = MaterialTheme.typography.bodySmall, color = LiquidTokens.mutedLight)
                         }
+                        Text("${tx.amount.currency} ${tx.amount.amount}", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

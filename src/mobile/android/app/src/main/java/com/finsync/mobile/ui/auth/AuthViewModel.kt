@@ -82,11 +82,15 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private fun Exception.toUserMessage(): String = when (this) {
         is HttpException -> {
             val details = response()?.errorBody()?.string()?.let { body ->
-                runCatching { JSONObject(body).optString("detail") }.getOrNull()
+                runCatching {
+                    val json = JSONObject(body)
+                    json.optString("detail").ifBlank { json.optString("message") }
+                }.getOrNull()
             }
             when {
                 !details.isNullOrBlank() -> details
                 code() == 401 -> "Email or password is incorrect."
+                code() == 403 -> "Your account has been locked due to a policy violation."
                 code() == 409 -> "An account with this email already exists."
                 else -> "The server returned an error (${code()})."
             }

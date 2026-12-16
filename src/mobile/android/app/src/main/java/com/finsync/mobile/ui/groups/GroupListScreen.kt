@@ -1,50 +1,27 @@
 package com.finsync.mobile.ui.groups
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.finsync.mobile.domain.model.ExpenseGroup
+import com.finsync.mobile.ui.components.*
+import com.finsync.mobile.ui.theme.DockTokens
+import com.finsync.mobile.ui.theme.LiquidTokens
+import com.finsync.mobile.ui.theme.Space
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupListScreen(
     state: GroupUiState,
@@ -57,18 +34,15 @@ fun GroupListScreen(
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
+        modifier = Modifier.liquidAtmosphere(),
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text("Expense Groups") },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.testTag("groups-back")) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    }
-                },
-                actions = {
-                    TextButton(
+            LiquidTopHeader(
+                title = "Expense Groups",
+                onBack = onBack,
+                backTestTag = "groups-back",
+                trailing = {
+                    MetalOutlineButton(
                         onClick = onOpenJoinInvitation,
                         modifier = Modifier.testTag("groups-join-button"),
                     ) {
@@ -80,6 +54,9 @@ fun GroupListScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateDialog = true },
+                containerColor = LiquidTokens.violet,
+                contentColor = DockTokens.onAction,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.testTag("groups-create-fab"),
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Create group")
@@ -94,6 +71,7 @@ fun GroupListScreen(
             when {
                 state.isLoading -> {
                     CircularProgressIndicator(
+                        color = LiquidTokens.violet,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .testTag("groups-loading"),
@@ -105,10 +83,11 @@ fun GroupListScreen(
                             .align(Alignment.Center)
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(state.error, color = MaterialTheme.colorScheme.error)
-                        Button(onClick = onLoadGroups) { Text("Retry") }
+                        FinanceCard {
+                            Text(state.error, color = MaterialTheme.colorScheme.error)
+                            ChromeButton(onClick = onLoadGroups) { Text("Retry") }
+                        }
                     }
                 }
                 state.groups.isEmpty() -> {
@@ -118,32 +97,36 @@ fun GroupListScreen(
                             .padding(20.dp)
                             .testTag("groups-empty-state"),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("No groups yet", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Create a group to track shared expenses or join with an invitation token.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { showCreateDialog = true },
-                                modifier = Modifier.testTag("groups-create-first"),
-                            ) {
-                                Text("Create group")
-                            }
-                            OutlinedButton(onClick = onOpenJoinInvitation) {
-                                Text("Join with invitation")
+                        LiquidCard(foil = true) {
+                            Text("No groups yet", style = MaterialTheme.typography.titleMedium, color = LiquidTokens.ink)
+                            Text(
+                                "Create a group to track shared expenses or join with an invitation token.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = LiquidTokens.mutedLight,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ChromeButton(
+                                    onClick = { showCreateDialog = true },
+                                    modifier = Modifier.weight(1f).testTag("groups-create-first"),
+                                ) {
+                                    Text("Create group")
+                                }
+                                MetalOutlineButton(
+                                    onClick = onOpenJoinInvitation,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Join with invitation")
+                                }
                             }
                         }
                     }
                 }
                 else -> {
                     LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = Space.medium),
+                        contentPadding = PaddingValues(top = Space.small, bottom = Space.fabClearance),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(state.groups, key = { it.id }) { group ->
                             GroupCard(
@@ -173,39 +156,35 @@ private fun GroupCard(
     group: ExpenseGroup,
     onClick: () -> Unit,
 ) {
-    Card(
+    LiquidCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("group-card-${group.id}"),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(group.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Badge { Text(group.currentUserRole) }
-                    if (group.archived) {
-                        Badge(containerColor = MaterialTheme.colorScheme.secondary) { Text("ARCHIVED") }
-                    }
+            Text(group.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, color = LiquidTokens.ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StatusPill(group.currentUserRole, accent = group.currentUserRole == "OWNER")
+                if (group.archived) {
+                    StatusPill("ARCHIVED", warning = true)
                 }
             }
-            group.description?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall)
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Shared fund: ${group.currency} ${group.sharedWallet.balance}")
-                Text("${group.members.count { it.status == "ACTIVE" }} active members")
-            }
+        }
+        group.description?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = LiquidTokens.mutedLight)
+        }
+        HorizontalDivider(color = LiquidTokens.lineLight)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Shared fund: ${group.currency} ${group.sharedWallet.balance}", style = MaterialTheme.typography.bodyMedium, color = LiquidTokens.ink)
+            Text("${group.members.count { it.status == "ACTIVE" }} active members", style = MaterialTheme.typography.bodySmall, color = LiquidTokens.mutedLight)
         }
     }
 }
@@ -220,19 +199,19 @@ private fun CreateGroupDialog(
     var currency by rememberSaveable { mutableStateOf("VND") }
     var validationError by rememberSaveable { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    MetalDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Expense Group") },
+        title = { Text("New Expense Group", style = MaterialTheme.typography.titleLarge, color = LiquidTokens.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                ChromeTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Group name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("group-name-input"),
                 )
-                OutlinedTextField(
+                ChromeTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Description (optional)") },
@@ -259,12 +238,12 @@ private fun CreateGroupDialog(
             }
         },
         confirmButton = {
-            Button(
+            ChromeButton(
                 onClick = {
                     val trimmed = name.trim()
                     if (trimmed.isEmpty()) {
                         validationError = "Group name is required."
-                        return@Button
+                        return@ChromeButton
                     }
                     onCreate(trimmed, currency, description.trim().ifEmpty { null })
                 },

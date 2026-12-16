@@ -52,3 +52,9 @@ app:
   ai:
     url: ${AI_SERVICE_URL:http://ai-service:8001}
     service-token: ${AI_SERVICE_KEY:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
+  admin:
+    bootstrap-email: ${FINSYNC_BOOTSTRAP_ADMIN_EMAIL:}
+    bootstrap-password: ${FINSYNC_BOOTSTRAP_ADMIN_PASSWORD:}
+    bootstrap-name: ${FINSYNC_BOOTSTRAP_ADMIN_NAME:FinSync Administrator}

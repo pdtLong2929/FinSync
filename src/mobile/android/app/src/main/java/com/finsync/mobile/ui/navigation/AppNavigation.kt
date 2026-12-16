@@ -3,12 +3,28 @@ package com.finsync.mobile.ui.navigation
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.finsync.mobile.R
+import com.finsync.mobile.ui.components.ChromeNavigation
+import com.finsync.mobile.ui.components.ChromeTab
+import com.finsync.mobile.ui.components.LocalAtmosphereProvided
+import com.finsync.mobile.ui.components.liquidAtmosphere
 import com.finsync.mobile.domain.model.ExpenseGroup
 import com.finsync.mobile.domain.model.GroupExpenseDraft
 import com.finsync.mobile.domain.model.Transaction
@@ -36,8 +52,13 @@ import com.finsync.mobile.ui.overview.OverviewScreen
 import com.finsync.mobile.ui.overview.WalletOverviewUiState
 import com.finsync.mobile.ui.notifications.NotificationInboxScreen
 import com.finsync.mobile.ui.notifications.NotificationUiState
+import com.finsync.mobile.ui.profile.ProfileScreen
+import com.finsync.mobile.ui.profile.ProfileUiState
 import com.finsync.mobile.ui.reports.ReportScreen
 import com.finsync.mobile.ui.reports.ReportScreenState
+import com.finsync.mobile.ui.transactions.BankAlertPrefill
+import com.finsync.mobile.ui.transactions.BankAlertReviewScreen
+import com.finsync.mobile.ui.transactions.BankAlertUiState
 import com.finsync.mobile.ui.transactions.TransactionDetailScreen
 import com.finsync.mobile.ui.transactions.TransactionHistoryScreen
 import com.finsync.mobile.ui.transactions.TransactionUiState
@@ -47,6 +68,7 @@ import com.finsync.mobile.ui.wallets.TransferUiState
 import java.math.BigDecimal
 import java.time.LocalDate
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppNavigation(
     state: WalletOverviewUiState,
@@ -112,6 +134,8 @@ fun AppNavigation(
     onOpenSettlement: (String, String, String) -> Unit = { _, _, _ -> },
     onConfirmSettlement: (String, Long, Long, String, String, String?) -> Unit = { _, _, _, _, _, _ -> },
     onCancelSettlement: () -> Unit = {},
+    onSendGroupDebtReminder: (String, String, String) -> Unit = { _, _, _ -> },
+    onClearGroupReminderMessage: () -> Unit = {},
     savingsGoalState: SavingsGoalUiState = SavingsGoalUiState(),
     onLoadGoals: () -> Unit = {},
     onCreateGoal: (String, String, String, String) -> Unit = { _, _, _, _ -> },
@@ -130,6 +154,15 @@ fun AppNavigation(
     onOpenNotification: (String) -> Unit = {},
     onClearNotificationDestination: () -> Unit = {},
     onOpenBudgetNotification: (Long, String) -> Unit = { _, _ -> },
+    profileState: ProfileUiState = ProfileUiState(),
+    onLoadProfile: () -> Unit = {},
+    onSaveProfile: (String, String?, String) -> Unit = { _, _, _ -> },
+    onChangePassword: (String, String, String) -> Unit = { _, _, _ -> },
+    onUploadAvatar: (Uri) -> Unit = {},
+    onClearProfileFeedback: () -> Unit = {},
+    bankAlertState: BankAlertUiState = BankAlertUiState(),
+    onParseBankAlert: (String, String) -> Unit = { _, _ -> },
+    onConfirmBankAlertDraft: (BankAlertPrefill) -> Unit = {},
     navController: NavHostController = rememberNavController(),
 ) {
     val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
@@ -147,10 +180,59 @@ fun AppNavigation(
                 }
                 onClearNotificationDestination()
             }
+            "GROUP_BALANCES" -> {
+                val groupId = notificationDestination.groupId
+                if (!groupId.isNullOrBlank()) {
+                    onLoadGroupDetails(groupId)
+                    onLoadGroupBalances(groupId)
+                    navController.navigate("group/$groupId/balances")
+                }
+                onClearNotificationDestination()
+            }
             "NONE" -> onClearNotificationDestination()
         }
     }
-    NavHost(navController = navController, startDestination = "overview") {
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val topTabs = listOf(
+        ChromeTab("overview", R.string.overview, R.drawable.ic_overview),
+        ChromeTab("wallets", R.string.wallets, R.drawable.ic_wallet),
+        ChromeTab("groups", R.string.groups, R.drawable.ic_groups),
+        ChromeTab("reports", R.string.reports, R.drawable.ic_reports),
+    )
+    val showDock = currentRoute in setOf("overview", "wallets", "groups", "reports")
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize().liquidAtmosphere(),
+        containerColor = Color.Transparent,
+        bottomBar = {
+            if (showDock) {
+                ChromeNavigation(
+                    tabs = topTabs,
+                    selectedKey = currentRoute ?: "overview",
+                    onAdd = onCreateTransaction,
+                    addLabel = "Add transaction",
+                    onSelect = { target ->
+                        if (target != currentRoute) {
+                            navController.navigate(target) {
+                                popUpTo("overview") { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                )
+            }
+        },
+    ) { innerPadding ->
+        CompositionLocalProvider(LocalAtmosphereProvided provides true) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding),
+            ) {
+                NavHost(navController = navController, startDestination = "overview") {
         composable("overview") {
             OverviewScreen(
                 state = state,
@@ -171,6 +253,8 @@ fun AppNavigation(
                 onViewGoals = { navController.navigate("goals") },
                 onViewAnalysis = { navController.navigate("analysis") },
                 onViewNotifications = { navController.navigate("notifications") },
+                onViewProfile = { navController.navigate("profile") },
+                onOpenBankAlertParser = { navController.navigate("bank-alert") },
             )
         }
         composable("notifications") {
@@ -244,7 +328,10 @@ fun AppNavigation(
         }
         composable("group/{groupId}/balances") { backStackEntry ->
             val groupId = backStackEntry.arguments?.getString("groupId")
-            LaunchedEffect(groupId) { if (groupId != null) onLoadGroupBalances(groupId) }
+            LaunchedEffect(groupId) {
+                onClearGroupReminderMessage()
+                if (groupId != null) onLoadGroupBalances(groupId)
+            }
             GroupBalancesScreen(
                 balances = groupState.balances,
                 settlements = groupState.settlements,
@@ -253,6 +340,10 @@ fun AppNavigation(
                 onOpenSettlement = { payer, receiver, amount ->
                     onOpenSettlement(payer, receiver, amount)
                     if (groupId != null) navController.navigate("group/$groupId/settlement")
+                },
+                reminderMessage = groupState.reminderMessage,
+                onSendReminder = { payer, receiver ->
+                    if (groupId != null) onSendGroupDebtReminder(groupId, payer, receiver)
                 },
                 onBack = { navController.popBackStack() },
             )
@@ -461,6 +552,29 @@ fun AppNavigation(
                 onOpenAttachment = onOpenReceipt,
                 onBack = { navController.popBackStack() },
             )
+        }
+        composable("profile") {
+            ProfileScreen(
+                state = profileState,
+                onLoad = onLoadProfile,
+                onSaveProfile = onSaveProfile,
+                onChangePassword = onChangePassword,
+                onUploadAvatar = onUploadAvatar,
+                onClearFeedback = onClearProfileFeedback,
+                onSignOut = onSignOut,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("bank-alert") {
+            BankAlertReviewScreen(
+                state = bankAlertState,
+                onParse = onParseBankAlert,
+                onConfirmAsDraft = onConfirmBankAlertDraft,
+                onBack = { navController.popBackStack() },
+            )
+        }
+            }
+        }
         }
     }
 }

@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">FinSync</string>
+    <string name="overview">Overview</string>
+    <string name="wallets">Wallets</string>
+    <string name="groups">Groups</string>
+    <string name="reports">Reports</string>
 </resources>
