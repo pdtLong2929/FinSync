@@ -44,7 +44,7 @@ private object ChartTokens {
                                mode: LoadState = LoadState.Ready, onRetry: () -> Unit = {},
                                initialQuestion: AnalyticsQuestion = AnalyticsQuestion.Categories,
                                initialStart: LocalDate? = null, initialEnd: LocalDate? = null) {
-    val today = DemoFixtures.today
+    val today = if (com.finsync.ui.components.LocalServerLedger.current) java.time.LocalDate.now() else DemoFixtures.today
     var advanced by rememberSaveable { mutableStateOf(false) }
     var filtersExpanded by rememberSaveable { mutableStateOf(false) }
     var questionName by rememberSaveable { mutableStateOf(initialQuestion.name) }

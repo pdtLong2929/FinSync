@@ -44,9 +44,10 @@ import com.finsync.ui.wallets.EntryRow
 
 @Composable
 fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -> Unit,
-                          onSave: (String, String, EntryType, String, String, String) -> String?,
+                          onSave: suspend (String, String, EntryType, String, String, String) -> String?,
                           onAddCategory: (String, EntryType) -> String?,
-                          onVisual: (String, CategoryIcon, CategoryColor) -> Unit = { _, _, _ -> }) {
+                          onVisual: (String, CategoryIcon, CategoryColor) -> Unit = { _, _, _ -> },
+                          today: java.time.LocalDate = DemoFixtures.today) {
     val initialWallet = entry?.walletId ?: state.wallets.firstOrNull { it.id == state.recentWalletId && !it.archived }?.id
         ?: state.wallets.firstOrNull { !it.archived }?.id.orEmpty()
     val initialCategory = entry?.category ?: state.recentExpenseCategory
@@ -54,7 +55,7 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
     var walletId by rememberSaveable { mutableStateOf(initialWallet) }
     var type by rememberSaveable { mutableStateOf(entry?.type?.name ?: EntryType.EXPENSE.name) }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
-    var date by rememberSaveable { mutableStateOf(entry?.date?.toString() ?: DemoFixtures.today.toString()) }
+    var date by rememberSaveable { mutableStateOf(entry?.date?.toString() ?: today.toString()) }
     var note by rememberSaveable { mutableStateOf(entry?.note ?: "") }
     var selectingCategory by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -64,27 +65,28 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
     val scope = rememberCoroutineScope()
     val kind = EntryType.valueOf(type)
     val fieldErrors = if (validationRequested) transactionFieldErrors(amount,
-        state.wallets.find { it.id == walletId }, category, kind, date, DemoFixtures.today, state.categories, note)
+        state.wallets.find { it.id == walletId }, category, kind, date, today, state.categories, note)
         else TransactionFieldErrors()
     val save: () -> Unit = {
         if (!saving) {
             validationRequested = true
             val validation = transactionFieldErrors(amount, state.wallets.find { it.id == walletId },
-                category, kind, date, DemoFixtures.today, state.categories, note)
+                category, kind, date, today, state.categories, note)
             if (validation.first != null) {
                 error = null
                 scope.launch { listState.scrollToItem(validation.firstFieldIndex + 1) }
             } else {
-                // The local write is synchronous. Latch success until navigation disposes this form.
                 saving = true
-                error = onSave(amount, walletId, kind, category, date, note)
-                if (error != null) saving = false
+                scope.launch {
+                    error = onSave(amount, walletId, kind, category, date, note)
+                    if (error != null) saving = false
+                }
             }
         }
     }
     val dirty = amount != (entry?.amount?.toString() ?: "") || walletId != initialWallet ||
         type != (entry?.type?.name ?: EntryType.EXPENSE.name) || category != initialCategory ||
-        date != (entry?.date?.toString() ?: DemoFixtures.today.toString()) || note != (entry?.note ?: "")
+        date != (entry?.date?.toString() ?: today.toString()) || note != (entry?.note ?: "")
     if (selectingCategory) {
         CategorySelectionScreen(state.categories.filter { it.type == kind }, { selectingCategory = false },
             { category = it; selectingCategory = false; error = null }, { onAddCategory(it, kind) }, onVisual,
@@ -104,7 +106,9 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
     }) {
         item { TransactionTypeToggle(kind) { selected ->
             type = selected.name
-            category = if (selected == EntryType.EXPENSE) "Food" else "Salary"
+            val default = if (selected == EntryType.EXPENSE) "Food" else "Salary"
+            category = state.categories.firstOrNull { it.type == selected && it.name == default }?.name
+                ?: state.categories.firstOrNull { it.type == selected }?.name.orEmpty()
             error = null
         } }
         item { TransactionAmountField(amount, { amount = it; error = null }, fieldErrors.amount) }

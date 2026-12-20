@@ -46,7 +46,8 @@ internal class AccountHttp(baseUrl: String, allowLocalHttp: Boolean) {
         val connection = URL("$base/api/v1/$path").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method; connection.instanceFollowRedirects = false
-            connection.connectTimeout = 10_000; connection.readTimeout = 10_000
+            connection.connectTimeout = 10_000
+            connection.readTimeout = if (path == "ai/analyses") 65_000 else 10_000
             connection.setRequestProperty("Accept", "application/json")
             if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
             if (payload != null) {
@@ -59,7 +60,8 @@ internal class AccountHttp(baseUrl: String, allowLocalHttp: Boolean) {
             currentCoroutineContext().ensureActive()
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             // Avoid readNBytes: the client supports API26.
-            val limit = if (path.startsWith("groups") || path.startsWith("categories")) 2_097_152 else 65_536
+            val limit = if (path.startsWith("groups") || path.startsWith("categories") ||
+                path.startsWith("ai/analyses")) 2_097_152 else 65_536
             val buffer = ByteArray(limit + 1); var length = 0
             stream?.use { while (length < buffer.size) { val count = it.read(buffer, length, buffer.size - length); if (count < 0) break; length += count } }
             require(length <= limit)

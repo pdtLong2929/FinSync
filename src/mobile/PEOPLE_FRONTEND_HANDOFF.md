@@ -94,11 +94,6 @@ Backend responsibilities before enabling delivery:
 
 ## Real bank-transfer capture: research, not implemented
 
-**Superseded by the user's explicit Android-listener follow-up on 2026-11-23:**
-see [BANK_NOTIFICATION_CAPTURE.md](BANK_NOTIFICATION_CAPTURE.md) for the implemented
-local opt-in review feature. The original research/proposal below is historical;
-bank/provider API integration is still not implemented.
-
 No notification/SMS reader, bank connection, new system permission, actual money
 movement or automatic financial import is enabled in this delivery.
 Before real import, personal wallets/transactions also need durable storage or an

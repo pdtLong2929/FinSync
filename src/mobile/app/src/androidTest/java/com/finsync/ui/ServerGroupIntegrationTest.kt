@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.finsync.BuildConfig
 import com.finsync.MainActivity
 import com.finsync.auth.*
-import com.finsync.bank.personalLedger
 import com.finsync.domain.*
 import com.finsync.groups.*
 import com.finsync.ui.dashboard.*
@@ -45,11 +44,82 @@ class ServerGroupIntegrationTest {
         compose.onNodeWithText(label).performTextReplacement(value)
         keyboard.close(compose)
     }
+    @Test fun pa5Demo4Rehearsal() {
+        org.junit.Assume.assumeTrue(androidx.test.platform.app.InstrumentationRegistry.getArguments()
+            .getString("runPa5Demo4") == "true")
+        val auth = account("An · Rehearsal host")
+        val server = ServerGroups(auth)
+        val finance = FinanceViewModel()
+        val today = LocalDate.now().toString()
+        val groupId = runBlocking {
+            server.refresh()
+            assertNull(server.create("Da Nang Weekend · Rehearsal", "Isolated PA5 rehearsal"))
+            val id = server.state.value.ledger.groups.single().id
+            assertNull(server.addMember(id, "Linh", null))
+            assertNull(server.addMember(id, "Minh", null))
+            val group = server.state.value.ledger.groups.single()
+            val people = group.members.map { it.id }
+            val category = server.state.value.categories.keys.let { keys -> keys.firstOrNull { it == "Food" } ?: keys.first() }
+            assertNull(server.expense(id, UUID.randomUUID().toString(), "Seafood dinner", "300001", "me",
+                today, category, people, SplitMode.Equal, emptyMap()))
+            assertNull(server.expense(id, UUID.randomUUID().toString(), "Breakfast and coffee", "90000",
+                group.members.first { it.name == "Linh" }.id, today, category, people, SplitMode.Equal, emptyMap()))
+            assertEquals(listOf(40_000L, 130_000L), server.state.value.debts.getValue(id).map { it.amount }.sorted())
+            id
+        }
+        try {
+            compose.activityRule.scenario.onActivity { activity -> activity.setContent {
+                keyboard.Observe()
+                CompositionLocalProvider(LocalServerGroups provides server) {
+                    FinSyncTheme { FinSyncApp(DashboardUiState.Content(DemoDashboard.data), finance = finance) }
+                }
+            } }
+            val clock = android.os.SystemClock.elapsedRealtime()
+            click("Groups")
+            click("Da Nang Weekend · Rehearsal")
+            click("Seafood dinner")
+            compose.onAllNodes(hasText("300.001", substring = true)).onFirst().assertExists()
+            click("Back")
+            click("Add group expense")
+            input("Expense title", "Taxi to the hotel")
+            input("Amount (VND)", "60001")
+            click("Review split")
+            captureScreen("pa5-demo4-taxi-split", compose, nativeWindow = true)
+            click("Save shared expense")
+            compose.waitUntil(15_000) { !server.state.value.busy && server.state.value.ledger.expenses.size == 3 }
+            val taxi = server.state.value.ledger.expenses.single { it.title == "Taxi to the hotel" }
+            assertEquals(listOf(20_000L, 20_000L, 20_001L), taxi.shares.values.sorted())
+            click("Balances")
+            val before = server.state.value.debts.getValue(groupId)
+            assertEquals(listOf(60_000L, 150_000L), before.map { it.amount }.sorted())
+            captureScreen("pa5-demo4-simplified-debts", compose, nativeWindow = true)
+            // Each debt row offers the same action; choose the first visible plan.
+            val firstRecord = compose.onAllNodesWithText("Record payment").onFirst()
+            firstRecord.performClick()
+            click("Partial payment")
+            input("Amount (VND)", "10000")
+            click("Review settlement")
+            click("Confirm partial payment")
+            compose.waitUntil(15_000) { !server.state.value.busy && server.state.value.ledger.settlements.size == 1 }
+            val payment = server.state.value.ledger.settlements.single()
+            assertEquals(10_000L, payment.amount)
+            val fresh = ServerGroups(auth)
+            runBlocking { fresh.refresh() }
+            assertEquals(payment, fresh.state.value.ledger.settlements.single())
+            assertEquals(200_000L, fresh.state.value.debts.getValue(groupId).sumOf { it.amount })
+            android.util.Log.i("PA5Demo4", "Android actions ms=${android.os.SystemClock.elapsedRealtime() - clock}; taxi=60001; partial=10000; outstanding=200000")
+            captureScreen("pa5-demo4-payment", compose, nativeWindow = true)
+        } finally {
+            runBlocking { auth.signOut() }
+            auth.clearSession()
+        }
+    }
+
     @Test fun nativeCreateExpensePartialPaymentAndFreshServerReload() {
         val auth = account("PA4 UI Owner")
         val server = ServerGroups(auth)
         val finance = FinanceViewModel()
-        val personalBefore = finance.uiState.value.personalLedger()
+        val personalBefore = finance.uiState.value.let { listOf(it.wallets, it.entries, it.categories, it.transfers, it.recentWalletId, it.recentExpenseCategory) }
         compose.activityRule.scenario.onActivity { it.setContent {
             keyboard.Observe()
             CompositionLocalProvider(LocalServerGroups provides server) { FinSyncTheme {
@@ -90,7 +160,7 @@ class ServerGroupIntegrationTest {
         assertNull(fresh.state.value.error)
         assertEquals(server.state.value.ledger, fresh.state.value.ledger)
         assertEquals(server.state.value.balances, fresh.state.value.balances)
-        assertEquals(personalBefore, finance.uiState.value.personalLedger())
+        assertEquals(personalBefore, finance.uiState.value.let { listOf(it.wallets, it.entries, it.categories, it.transfers, it.recentWalletId, it.recentExpenseCategory) })
         captureScreen("pa4-server-payment", compose, nativeWindow = true)
         runBlocking { auth.signOut() }; auth.clearSession()
     }

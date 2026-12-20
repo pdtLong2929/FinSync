@@ -8,7 +8,10 @@ enum class WalletType(val label: String, val symbol: String) {
 }
 enum class EntryType { INCOME, EXPENSE, OPENING, TRANSFER_IN, TRANSFER_OUT }
 val EntryType.isTransaction get() = this == EntryType.INCOME || this == EntryType.EXPENSE
-data class Wallet(val id: String, val name: String, val type: WalletType, val archived: Boolean = false)
+data class Wallet(
+    val id: String, val name: String, val type: WalletType, val archived: Boolean = false,
+    val serverBalance: Long? = null,
+)
 data class LedgerEntry(
     val id: String, val walletId: String, val type: EntryType, val amount: Long,
     val category: String, val date: LocalDate, val note: String = "", val transferId: String? = null, val categoryId: String? = null,
@@ -18,7 +21,7 @@ const val MAX_AMOUNT = 999_999_999_999L
 fun parseVnd(input: String): Long? = input.trim().takeIf { it.matches(Regex("[0-9]{1,12}")) }
     ?.toLongOrNull()?.takeIf { it in 0..MAX_AMOUNT }
 
-fun walletBalance(wallet: Wallet, entries: List<LedgerEntry>): Long = entries
+fun walletBalance(wallet: Wallet, entries: List<LedgerEntry>): Long = wallet.serverBalance ?: entries
     .filter { it.walletId == wallet.id }.sumOf {
         when (it.type) {
             EntryType.OPENING -> it.amount

@@ -28,7 +28,7 @@ import com.finsync.ui.theme.Space
 
 /** Local exploration is separate from authentication. Only a real repository may succeed. */
 @Composable
-fun AuthHost(controller: AuthController, bankRequestToken: Int = 0, requestedBankId: String? = null,
+fun AuthHost(controller: AuthController,
     appContent: @Composable (() -> Unit) -> Unit) {
     val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(view) {
@@ -51,15 +51,6 @@ fun AuthHost(controller: AuthController, bankRequestToken: Int = 0, requestedBan
     var profileError by remember(state.user?.id) { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var showPeople by remember(state.user?.id) { mutableStateOf(false) }
-    var showBank by remember(state.user?.id) { mutableStateOf(false) }
-    val bank = com.finsync.bank.LocalBankController.current
-    val bankState = bank?.state?.collectAsStateWithLifecycle()?.value
-    var notificationTarget by remember(state.user?.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(bankRequestToken, state.authenticated) {
-        if (bankRequestToken > 0 && state.authenticated && state.page == AuthPage.Account) {
-            notificationTarget = requestedBankId
-        }
-    }
     val people = com.finsync.social.LocalPeopleController.current
     LaunchedEffect(state.user?.id, reload) {
         val user = state.user ?: return@LaunchedEffect
@@ -81,7 +72,7 @@ fun AuthHost(controller: AuthController, bankRequestToken: Int = 0, requestedBan
         finally { profileLoading = false }
     }
     CompositionLocalProvider(LocalAccountProfile provides profile) {
-    if (state.page == AuthPage.Workspace) {
+    if (state.page == AuthPage.Workspace && (state.authenticated || com.finsync.BuildConfig.DEBUG)) {
         screens.SaveableStateProvider("finance") {
             appContent { controller.open(if (state.authenticated) AuthPage.Account else AuthPage.Welcome) }
         }
@@ -89,8 +80,7 @@ fun AuthHost(controller: AuthController, bankRequestToken: Int = 0, requestedBan
         CompositionLocalProvider(LocalAtmosphereProvided provides true) {
         key(state.page) {
             when (state.page) {
-                AuthPage.Account -> if (showBank && bank != null && state.authenticated) com.finsync.bank.BankCaptureScreen(bank) { showBank = false }
-                    else if (showPeople && people != null && state.authenticated) com.finsync.social.PeopleScreen(people) { showPeople = false }
+                AuthPage.Account -> if (showPeople && people != null && state.authenticated) com.finsync.social.PeopleScreen(people) { showPeople = false }
                     else if (state.user != null && state.authenticated) ProfileScreen(
                     state.user!!, profile, profileLoading, profileError, profileStore,
                     onRetry = { reload++ }, onSaved = { profile = it },
@@ -101,8 +91,7 @@ fun AuthHost(controller: AuthController, bankRequestToken: Int = 0, requestedBan
                     onIdentity = controller::updateIdentity,
                     onExpired = controller::expireSession,
                     onFriends = if (people != null) ({ showPeople = true }) else null,
-                    onLocalSignOut = controller::leaveAccount,
-                    onBankNotifications = if (bank != null) ({ showBank = true }) else null)
+                    onLocalSignOut = controller::leaveAccount)
                     else AuthLanding(state, controller)
                 AuthPage.Login, AuthPage.Register, AuthPage.ForgotPassword -> AuthForm(state, controller)
                 else -> AuthLanding(state, controller)
@@ -111,11 +100,7 @@ fun AuthHost(controller: AuthController, bankRequestToken: Int = 0, requestedBan
         }
     }
     }
-    // Overlay the account page rather than discarding an in-progress profile edit.
-    val alert = bankState?.data?.candidates?.find { it.id == notificationTarget }
-    if (bank != null && alert != null && state.authenticated && state.page == AuthPage.Account) {
-        com.finsync.bank.BankNotificationPrompt(alert, bank, { notificationTarget = null }, { notificationTarget = null })
-    }
+
 }
 
 @Composable
@@ -172,9 +157,9 @@ private fun AuthLanding(state: AuthUiState, controller: AuthController) {
             }
             if (page == AuthPage.Welcome) {
                 MetalOutlineButton(onClick = { controller.open(AuthPage.Register) }, modifier = Modifier.fillMaxWidth()) { Text("Sign up") }
-                TextButton(onClick = { controller.open(AuthPage.Explore) }, modifier = Modifier.fillMaxWidth()) { Text("Explore FinSync") }
+                if (com.finsync.BuildConfig.DEBUG) TextButton(onClick = { controller.open(AuthPage.Explore) }, modifier = Modifier.fillMaxWidth()) { Text("Explore FinSync") }
             }
-            if (page == AuthPage.Expired) TextButton(onClick = { controller.open(AuthPage.Explore) }) { Text("Explore FinSync") }
+            if (page == AuthPage.Expired && com.finsync.BuildConfig.DEBUG) TextButton(onClick = { controller.open(AuthPage.Explore) }) { Text("Explore FinSync") }
             if (page == AuthPage.Account) {
                 TextButton(onClick = controller::leaveAccount) { Text("Sign out on this device") }
                 Text("This signs you out on this device only.", style = MaterialTheme.typography.bodySmall)
@@ -224,7 +209,9 @@ private fun AuthForm(state: AuthUiState, controller: AuthController) {
             }
             if (state.errors.any) ErrorText("Check the highlighted fields.")
             state.failure?.let { ErrorText(when (it) {
-                AuthFailure.NotConnected -> "Account access isn't available yet. You can explore FinSync without an account."
+                AuthFailure.NotConnected -> if (com.finsync.BuildConfig.DEBUG)
+                    "Account access isn't available yet. You can explore FinSync without an account."
+                else "Account access is unavailable. Contact support if the issue persists."
                 AuthFailure.Offline -> "You're offline. Check your connection and try again."
                 AuthFailure.Unavailable -> "We couldn't complete your request. Please try again."
                 AuthFailure.InvalidCredentials -> "Email or password is incorrect."
@@ -240,7 +227,9 @@ private fun AuthForm(state: AuthUiState, controller: AuthController) {
             MetalButton(onClick = submit, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (state.busy) "Please wait..." else if (registration) "Create account" else if (recovery) "Continue" else "Sign in")
             }
-            if (state.failure == AuthFailure.NotConnected) TextButton(onClick = { navigate(AuthPage.Explore) }, modifier = Modifier.fillMaxWidth()) { Text("Explore FinSync") }
+            if (com.finsync.BuildConfig.DEBUG && state.failure == AuthFailure.NotConnected) {
+                TextButton(onClick = { navigate(AuthPage.Explore) }, modifier = Modifier.fillMaxWidth()) { Text("Explore FinSync") }
+            }
         }
     }
     FeaturePage("FinSync", { navigate(if (recovery) AuthPage.Login else AuthPage.Welcome) },
