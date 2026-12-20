@@ -144,7 +144,7 @@ internal fun ServerPersonalFlow(server: ServerPersonal, hidden: Boolean, onPriva
                                     go(entry?.let { "entry/${it.id}" } ?: "transactions")
                                 }
                             }
-                        }, { _, _ -> "Choose an existing server category. Custom categories are available in the device ledger." },
+                        },
                             today = LocalDate.now())
                     }
                     route.startsWith("entry/") && entry != null ->

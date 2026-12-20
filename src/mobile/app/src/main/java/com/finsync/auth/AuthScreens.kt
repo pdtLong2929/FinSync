@@ -271,7 +271,8 @@ private fun AuthForm(state: AuthUiState, controller: AuthController) {
                     Icon(painterResource(R.drawable.ic_visibility), contentDescription = if (confirmVisible) "Hide confirmation password" else "Show confirmation password")
                 } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }))
-            if (!registration && !recovery) TextButton(onClick = { navigate(AuthPage.ForgotPassword) }, enabled = !state.busy,
+            if (!registration && !recovery && controller.accountRepository.supportsPasswordRecovery)
+                TextButton(onClick = { navigate(AuthPage.ForgotPassword) }, enabled = !state.busy,
                 modifier = Modifier.align(Alignment.End)) { Text("Forgot password?") }
             if (!keyboardOpen) action()
         } }

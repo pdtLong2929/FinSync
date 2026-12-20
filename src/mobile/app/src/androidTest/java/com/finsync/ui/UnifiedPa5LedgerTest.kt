@@ -48,7 +48,10 @@ class UnifiedPa5LedgerTest {
     @Test fun quickExpenseAppearsAcrossTheServerWorkspace() {
         val auth = account()
         val server = ServerPersonal(auth)
-        runBlocking { server.saveWallet(null, null, "QA Shared Ledger", WalletType.CASH, "500000") }
+        val category = runBlocking {
+            server.saveWallet(null, null, "QA Shared Ledger", WalletType.CASH, "500000")
+            server.expenseCategories().first()
+        }
         val marker = "QA Taxi ${UUID.randomUUID().toString().take(6)}"
         fun reach(text: String): SemanticsNodeInteraction {
             val node = compose.onNodeWithText(text)
@@ -63,6 +66,17 @@ class UnifiedPa5LedgerTest {
         show(auth)
         compose.onNodeWithContentDescription("Add expense").performClick()
         waitText("Amount (VND)")
+        reach("All categories").performClick()
+        waitText("Choose category")
+        reach("Search categories").performTextInput("zzz-no-matching-category")
+        reach("No matching categories. Try a different search.").assertIsDisplayed()
+        compose.onNodeWithText("Create category").assertDoesNotExist()
+        compose.onNodeWithText("New category name").assertDoesNotExist()
+        reach("Search categories").performTextReplacement(category.name)
+        val choice = compose.onNode(hasText(category.name) and hasClickAction() and !hasSetTextAction())
+        choice.assertIsDisplayed()
+        compose.onNodeWithText("Style ${category.name}").assertDoesNotExist()
+        choice.performClick()
         reach("Amount (VND)").performTextInput("67890")
         reach("Notes (optional)").performTextInput(marker)
         reach("Save transaction").performClick()
@@ -70,6 +84,7 @@ class UnifiedPa5LedgerTest {
         val saved = runBlocking { server.load().state.entries.single() }
         assertEquals(marker, saved.note)
         assertEquals(67_890L, saved.amount)
+        assertEquals(category.id, saved.categoryId)
         reach("Back").performClick()
         compose.waitUntil(20_000) {
             runCatching { reach(marker).assertExists() }.isSuccess
@@ -89,6 +104,29 @@ class UnifiedPa5LedgerTest {
         waitText("Transaction details")
         reach(marker).assertIsDisplayed()
         assertEquals(saved.id, runBlocking { server.load().state.entries.single().id })
+    }
+
+    @Test fun advisorShowsBasicAnalysisFromPa5() {
+        val auth = account()
+        val server = ServerPersonal(auth)
+        runBlocking {
+            server.saveWallet(null, null, "QA Advisor Wallet", WalletType.CASH, "500000")
+            val wallet = server.load().state.wallets.single()
+            val category = server.expenseCategories().first()
+            val priorMonth = YearMonth.now().minusMonths(1).atDay(10)
+            server.saveEntry(null, null, UUID.randomUUID().toString(), "120000", wallet.id,
+                category.type, category.id, priorMonth.toString(), "QA advisor expense")
+        }
+        compose.setContent {
+            CompositionLocalProvider(com.finsync.ui.reports.LocalAiAccount provides auth) {
+                FinSyncTheme { com.finsync.ui.reports.AiAdvisorScreen {} }
+            }
+        }
+        compose.onNodeWithText("Analyze spending").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText("Basic server analysis").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Basic server analysis").assertIsDisplayed()
     }
 
     @Test fun newAccountUsesEmptyServerWallets() {
