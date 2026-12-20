@@ -279,7 +279,13 @@ internal class ServerPersonal(private val auth: HttpAuthRepository) {
         return call { recordContribution(it, id, body.requestBody()) }
     }
 
-    suspend fun export(month: YearMonth, format: PersonalExport): ByteArray {
+    suspend fun export(month: YearMonth, format: PersonalExport): ByteArray = try {
+        downloadExport(month, format)
+    } catch (_: IOException) {
+        downloadExport(month, format)
+    }
+
+    private suspend fun downloadExport(month: YearMonth, format: PersonalExport): ByteArray {
         var content: ByteArray? = null
         val reply = auth.personalRequest(owner) { token ->
             val response = api.export("Bearer $token", month.atDay(1).toString(), month.atEndOfMonth().toString(),
