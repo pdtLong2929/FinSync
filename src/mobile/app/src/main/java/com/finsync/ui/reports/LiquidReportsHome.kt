@@ -32,7 +32,7 @@ import java.time.YearMonth
     var monthMenu by remember { mutableStateOf(false) }
     var chart by rememberSaveable { mutableStateOf("Compare") }
     val chartMode = chart
-    var selected by rememberSaveable { mutableStateOf(-1) }
+    var selected by rememberSaveable { mutableIntStateOf(-1) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     val comparison = remember(state.entries, month, today) { expenseMonthComparison(state.entries, month, today) }
     val start = month.atDay(1)

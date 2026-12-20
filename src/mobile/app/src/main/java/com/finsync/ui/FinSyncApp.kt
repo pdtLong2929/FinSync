@@ -50,6 +50,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -160,7 +161,7 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
     }
     var liveLedger by remember(serverPersonal) { mutableStateOf<ServerPersonalSnapshot?>(null) }
     var liveError by remember(serverPersonal) { mutableStateOf(false) }
-    var liveRetry by remember { mutableStateOf(0) }
+    var liveRetry by remember { mutableIntStateOf(0) }
     LaunchedEffect(serverPersonal, route, destination, liveRetry) {
         if (serverPersonal != null && (destination == Destination.Overview || destination == Destination.Reports) &&
             !route.startsWith("server-personal") && !route.startsWith("server-reports") && route != "ai-advisor") {
