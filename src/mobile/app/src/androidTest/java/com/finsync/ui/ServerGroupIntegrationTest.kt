@@ -93,9 +93,12 @@ class ServerGroupIntegrationTest {
             val before = server.state.value.debts.getValue(groupId)
             assertEquals(listOf(60_000L, 150_000L), before.map { it.amount }.sorted())
             captureScreen("pa5-demo4-simplified-debts", compose, nativeWindow = true)
-            // Each debt row offers the same action; choose the first visible plan.
-            val firstRecord = compose.onAllNodesWithText("Record payment").onFirst()
-            firstRecord.performClick()
+            // At large font scales the lazy list may compose a debt card before its action is visible.
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Record payment"))
+            val actions = compose.onAllNodesWithText("Record payment")
+            val visibleAction = actions.fetchSemanticsNodes().indices.first { actions[it].isDisplayed() }
+            actions[visibleAction].performClick()
+            compose.onNodeWithText("Record settlement").assertIsDisplayed()
             click("Partial payment")
             input("Amount (VND)", "10000")
             click("Review settlement")
