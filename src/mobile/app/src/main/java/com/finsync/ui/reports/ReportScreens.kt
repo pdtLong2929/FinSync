@@ -44,6 +44,7 @@ fun ReportFlow(state: FinanceState, finance: FinanceViewModel, route: String, na
                     initialQuestion = if (route.substringBefore('?') == "charts/trend") AnalyticsQuestion.Trend else AnalyticsQuestion.Categories,
                     initialStart = dates["start"], initialEnd = dates["end"])
             }
+            route == "ai-advisor" -> com.finsync.ui.ai.AiAdvisorRoute({ navigate("") }, onFeedback)
             route == "insights" -> InsightsScreen({ navigate("") })
             else -> ReportsScreen(state, route, { navigate(it) }, onTransaction = onTransaction)
         }

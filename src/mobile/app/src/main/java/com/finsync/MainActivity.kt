@@ -71,8 +71,13 @@ class MainActivity : ComponentActivity() {
                     (auth.repository as? com.finsync.auth.HttpAuthRepository)?.takeIf { account.authenticated }
                         ?.let { com.finsync.groups.ServerGroups(it) }
                 }
+                val serverAi = remember(account.authenticated, auth.repository) {
+                    (auth.repository as? com.finsync.auth.HttpAuthRepository)?.takeIf { account.authenticated }
+                        ?.let { com.finsync.ai.ServerAiAdvisor(it) }
+                }
                 CompositionLocalProvider(LocalPeopleController provides people, LocalBankController provides bank,
-                    com.finsync.groups.LocalServerGroups provides serverGroups) {
+                    com.finsync.groups.LocalServerGroups provides serverGroups,
+                    com.finsync.ai.LocalServerAiAdvisor provides serverAi) {
                 AuthHost(auth.controller, bankRequest, bankCandidateId) { onAccount ->
                 if (bankState.loading || bankState.loadFailed) com.finsync.ui.components.FeaturePage("Saved wallet data", headerAction = {
                     androidx.compose.material3.TextButton(onClick = onAccount) { androidx.compose.material3.Text("Account") }
