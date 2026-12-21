@@ -152,6 +152,12 @@ internal fun AiAdvisorScreen(onBack: () -> Unit) {
             ChromeButton(onClick = {
                 submit("ai/analyses", JSONObject().put("month", month).put("currencyCode", "VND").put("regenerate", false))
             }, enabled = !busy && pendingApply == null) { Text("Analyze spending") }
+            if (analysis != null) {
+                TextButton(onClick = {
+                    submit("ai/analyses", JSONObject().put("month", month)
+                        .put("currencyCode", "VND").put("regenerate", true))
+                }, enabled = !busy && pendingApply == null) { Text("Refresh analysis · uses one daily request") }
+            }
         }
         if (busy) item { LinearProgressIndicator(); Text("Waiting for the server…") }
         error?.let { item { ErrorText(it) } }

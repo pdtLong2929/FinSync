@@ -92,6 +92,26 @@ class MobileBackendTest {
                 .put("currencyCode", "VND").put("regenerate", false)).checked()
             assertEquals(planMonth.toString(), ai.getString("analysisMonth"))
             assertTrue(ai.getJSONObject("result").getString("summary").isNotBlank())
+            val source = ai.getString("source")
+            assertTrue(source in setOf("AI", "BASIC"))
+            System.getenv("FINSYNC_TEST_AI_SOURCE")?.let { expected ->
+                assertEquals(expected, source)
+                val refreshed = account.aiRequest("ai/analyses", JSONObject().put("month", planMonth.toString())
+                    .put("currencyCode", "VND").put("regenerate", true)).checked()
+                assertEquals(expected, refreshed.getString("source"))
+                assertEquals(ai.getInt("generationNumber") + 1, refreshed.getInt("generationNumber"))
+                val suggestions = refreshed.getJSONObject("result").getJSONArray("budget_suggestions")
+                if (suggestions.length() > 0) {
+                    val suggestion = suggestions.getJSONObject(0)
+                    val item = JSONObject().put("categoryId", suggestion.getString("category_id"))
+                        .put("limitAmount", suggestion.getString("suggested_limit").toBigDecimal())
+                    val apply = JSONObject().put("requestId", id()).put("analysisVersion", refreshed.getLong("version"))
+                        .put("generationNumber", refreshed.getInt("generationNumber")).put("overIncomeConfirmed", true)
+                        .put("items", org.json.JSONArray().put(item))
+                    val applied = account.aiRequest("ai/analyses/${refreshed.getString("id")}/apply", apply).checked()
+                    assertEquals(1, applied.getJSONArray("applicationHistory").length())
+                }
+            }
             assertNull(friend.signOut())
             assertNull(account.signOut())
         }

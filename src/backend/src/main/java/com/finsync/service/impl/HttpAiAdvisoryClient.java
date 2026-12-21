@@ -40,6 +40,8 @@ public class HttpAiAdvisoryClient implements AiAdvisoryClient {
         this.timeoutSeconds = Math.max(1, timeoutSeconds);
         this.maxRetries = Math.max(0, maxRetries);
         this.http = HttpClient.newBuilder()
+                // Uvicorn rejects the JDK client's cleartext h2c upgrade with a JSON body.
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(Math.min(10, this.timeoutSeconds)))
                 .build();
     }
@@ -67,6 +69,10 @@ public class HttpAiAdvisoryClient implements AiAdvisoryClient {
                     Map<String, Object> parsed = json.readValue(
                             response.body(), new TypeReference<Map<String, Object>>() {});
                     return Optional.of(parsed);
+                }
+                if (response.statusCode() >= 400 && response.statusCode() < 500) {
+                    log.warn("AI advisory request rejected with status {}", response.statusCode());
+                    return Optional.empty();
                 }
                 log.warn("AI advisory microservice returned status {} on attempt {}/{}",
                         response.statusCode(), attempt, attempts);

@@ -7,11 +7,15 @@
 .EXAMPLE
     .\scripts\seed-demo.ps1
     .\scripts\seed-demo.ps1 -BaseUrl "http://localhost:8080/api/v1" -DemoPassword "Demo-Password-123"
+    .\scripts\seed-demo.ps1 -PrimaryEmail "user@example.com" -PrimaryPassword $env:FINSYNC_SEED_PASSWORD
 #>
 [CmdletBinding()]
 param(
     [string]$BaseUrl = "http://localhost:8080/api/v1",
-    [string]$DemoPassword = "Demo-Password-123"
+    [string]$DemoPassword = "Demo-Password-123",
+    [string]$PrimaryEmail = "alice.demo@finsync.local",
+    [string]$PrimaryPassword = "",
+    [string]$PrimaryDisplayName = "Alice Nguyen"
 )
 
 Set-StrictMode -Version Latest
@@ -58,17 +62,26 @@ function Invoke-FinSyncApi {
         $res = Invoke-RestMethod @params
         return @{ Ok = $true; Status = 200; Body = $res }
     } catch {
-        $resp = $_.Exception.Response
+        $requestError = $_
+        $resp = $requestError.Exception.Response
         if ($null -eq $resp) {
             throw
         }
         $statusCode = [int]$resp.StatusCode
         $raw = ""
-        $stream = $resp.GetResponseStream()
-        if ($null -ne $stream) {
-            $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
-            $raw = $reader.ReadToEnd()
-            $reader.Dispose()
+        if ($resp -is [System.Net.Http.HttpResponseMessage]) {
+            try {
+                $raw = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            } catch {
+                $raw = $requestError.ErrorDetails.Message
+            }
+        } else {
+            $stream = $resp.GetResponseStream()
+            if ($null -ne $stream) {
+                $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+                $raw = $reader.ReadToEnd()
+                $reader.Dispose()
+            }
         }
         $parsed = $null
         if ($raw) {
@@ -79,11 +92,11 @@ function Invoke-FinSyncApi {
 }
 
 function Ensure-User {
-    param([string]$Email, [string]$DisplayName)
+    param([string]$Email, [string]$DisplayName, [string]$Password = $DemoPassword)
 
     $reg = Invoke-FinSyncApi -Method "POST" -Path "/auth/register" -Body @{
         email       = $Email
-        password    = $DemoPassword
+        password    = $Password
         displayName = $DisplayName
     }
     if (-not $reg.Ok -and $reg.Status -ne 409) {
@@ -92,16 +105,20 @@ function Ensure-User {
 
     $login = Invoke-FinSyncApi -Method "POST" -Path "/auth/login" -Body @{
         email       = $Email
-        password    = $DemoPassword
+        password    = $Password
         clientType  = "MOBILE"
         deviceLabel = "PA5-Demo-Seeder"
     }
     if (-not $login.Ok) {
         throw "Failed to login ${Email}: HTTP $($login.Status)"
     }
+    $profile = Invoke-FinSyncApi -Method "GET" -Path "/users/me" -Token $login.Body.accessToken
+    if (-not $profile.Ok) {
+        throw "Failed to read profile for ${Email}: HTTP $($profile.Status)"
+    }
     return @{
         Email = $Email
-        Name  = $DisplayName
+        Name  = $profile.Body.displayName
         Token = $login.Body.accessToken
     }
 }
@@ -212,8 +229,9 @@ if ($health.status -ne "UP") {
     throw "Backend health status is '$($health.status)' (expected UP)"
 }
 
-Write-Host "1/6 Creating demo users (Alice, Bob, Charlie) ..." -ForegroundColor Cyan
-$alice   = Ensure-User -Email "alice.demo@finsync.local"   -DisplayName "Alice Nguyen"
+Write-Host "1/6 Preparing primary user and demo peers ..." -ForegroundColor Cyan
+$primaryPassword = if ([string]::IsNullOrWhiteSpace($PrimaryPassword)) { $DemoPassword } else { $PrimaryPassword }
+$alice   = Ensure-User -Email $PrimaryEmail -DisplayName $PrimaryDisplayName -Password $primaryPassword
 $bob     = Ensure-User -Email "bob.demo@finsync.local"     -DisplayName "Bob Tran"
 $charlie = Ensure-User -Email "charlie.demo@finsync.local" -DisplayName "Charlie Le"
 
@@ -316,7 +334,7 @@ if ($null -eq $existingGroup) {
     if (-not $charlieJoin.Ok) { throw "Charlie failed to accept invitation: HTTP $($charlieJoin.Status)" }
 
     $groupDetail = (Invoke-FinSyncApi -Method "GET" -Path "/groups/$groupId" -Token $alice.Token).Body
-    $aliceMemberId   = ($groupDetail.members | Where-Object { $_.displayName -eq "Alice Nguyen" }).id
+    $aliceMemberId   = ($groupDetail.members | Where-Object { $_.displayName -eq $alice.Name }).id
     $bobMemberId     = ($groupDetail.members | Where-Object { $_.displayName -eq "Bob Tran" }).id
     $charlieMemberId = ($groupDetail.members | Where-Object { $_.displayName -eq "Charlie Le" }).id
     $allSplits = @(
@@ -366,8 +384,8 @@ if ($null -eq $existingGroup) {
 }
 
 Write-Host "`n=== FinSync PA5 Demo Seed Complete ===" -ForegroundColor Green
-Write-Host "Demo Users (password: $DemoPassword):"
-Write-Host "  - Primary User : alice.demo@finsync.local"
+Write-Host "Primary User: $($alice.Email)"
+Write-Host "Demo peer users (password: $DemoPassword):"
 Write-Host "  - Peer User 1  : bob.demo@finsync.local"
 Write-Host "  - Peer User 2  : charlie.demo@finsync.local"
 Write-Host "Ready Demo Cues:"

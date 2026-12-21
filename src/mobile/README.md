@@ -22,8 +22,24 @@ The online group ledger preserves recorded expenses and settlements.
   Group owners can invite an account from Members. Recipients refresh Invitations
   to respond in the app within 24 hours. The existing single-use token flow remains
   available. Group expense reminders appear under the recipient's Notifications.
-- The AI advisor requests a budget month and reviews the preceding month. Leave
-  AI_SERVICE_URL empty for BASIC analysis. The external AI service is separate.
+- Reports → AI Financial Advisor reviews the month before the selected budget
+  month. To analyze this month's activity, choose next month. The app shows the
+  source and asks for confirmation before applying a suggested budget.
+
+### AI configuration
+
+Compose starts FastAPI on port 8001 and routes requests through Spring Boot.
+Android calls only the backend. Keep the provider key outside the app and Git.
+To enable Gemini, set `GEMINI_API_KEY` in the root `.env` and optionally set
+`GEMINI_MODEL`. Recreate the service with `docker compose up -d --build --wait`.
+The default internal URL is `http://ai-service:8001`. Compose generates the
+internal token automatically. FastAPI receives a separate read-only token volume.
+
+Without a provider or when it fails validation, the backend returns BASIC.
+The first analysis for a budget month is cached. Use **Refresh analysis** to
+regenerate after adding credentials or changing transactions. Regeneration
+consumes one daily request. The API uses `POST /api/v1/ai/analyses` and
+`POST /api/v1/ai/analyses/{id}/apply`.
 
 ### Authenticated people endpoints
 
@@ -40,7 +56,9 @@ Run only with a disposable Spring Boot database and Redis instance. The live
 test creates two accounts, wallets, financial entries and a group. It also sends
 in-app notifications. From `src/mobile` run
 `FINSYNC_TEST_PORT=8080 bash gradlew :app:testDebugUnitTest --rerun-tasks`.
-Without this variable the live case is skipped. The JVM test uses loopback,
+For a controlled test provider, also set `FINSYNC_TEST_AI_SOURCE=AI` to verify
+regeneration and apply a suggestion when present. Use `BASIC` for fallback.
+Without the port variable the live case is skipped. The JVM test uses loopback,
 independently of the emulator API address.
 
 ## Historical PA4 notes

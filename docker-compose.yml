@@ -5,18 +5,28 @@ services:
     restart: "no"
     volumes:
       - demo_secrets:/secrets
+      - ai_secrets:/ai-secrets
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         umask 077
-        for key in DB_PASSWORD JWT_SECRET; do
+        for key in DB_PASSWORD JWT_SECRET AI_SERVICE_TOKEN; do
           if [ ! -s /secrets/$$key ]; then
             od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > /secrets/$$key
           fi
         done
+        if [ -n "$$AI_SERVICE_TOKEN_OVERRIDE" ]; then
+          printf '%s' "$$AI_SERVICE_TOKEN_OVERRIDE" > /secrets/AI_SERVICE_TOKEN
+        fi
+        cp /secrets/AI_SERVICE_TOKEN /ai-secrets/AI_SERVICE_TOKEN
+        chown -R 10001:10001 /ai-secrets
+        chmod 700 /ai-secrets
+        chmod 400 /ai-secrets/AI_SERVICE_TOKEN
         chown -R 10001:10001 /secrets
         chmod 700 /secrets
-        chmod 400 /secrets/DB_PASSWORD /secrets/JWT_SECRET
+        chmod 400 /secrets/DB_PASSWORD /secrets/JWT_SECRET /secrets/AI_SERVICE_TOKEN
+    environment:
+      AI_SERVICE_TOKEN_OVERRIDE: ${AI_SERVICE_TOKEN:-}
 
   postgres:
     image: postgres:16-alpine
@@ -77,8 +87,7 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "true"
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "true"
       FINSYNC_MAIL_FROM: ${FINSYNC_MAIL_FROM:-no-reply@finsync.local}
-      AI_SERVICE_URL: ${AI_SERVICE_URL:-}
-      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8001}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-5}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
       FINSYNC_BOOTSTRAP_ADMIN_EMAIL: ${FINSYNC_BOOTSTRAP_ADMIN_EMAIL:-}
@@ -95,8 +104,34 @@ services:
       retries: 18
       start_period: 60s
 
+  ai-service:
+    build:
+      context: ./src/ai-service
+    restart: unless-stopped
+    depends_on:
+      init-secrets:
+        condition: service_completed_successfully
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      FINSYNC_AI_PROVIDER_URL: ${FINSYNC_AI_PROVIDER_URL:-}
+      FINSYNC_AI_API_KEY: ${FINSYNC_AI_API_KEY:-}
+      FINSYNC_AI_MODEL: ${FINSYNC_AI_MODEL:-gpt-4o-mini}
+    volumes:
+      - ai_secrets:/run/finsync:ro
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
 # Separate from the earlier postgres_data/redis_data volumes; no automatic data migration.
 volumes:
   demo_secrets:
+  ai_secrets:
   demo_postgres_data:
   demo_redis_data:
