@@ -142,6 +142,7 @@ internal fun ServerPersonalFlow(server: ServerPersonal, hidden: Boolean, onPriva
                                     recentWallet = walletId
                                     if (kind == EntryType.EXPENSE) recentCategory = category
                                     go(entry?.let { "entry/${it.id}" } ?: "transactions")
+                                    scope.launch { feedback.showSnackbar("Transaction saved") }
                                 }
                             }
                         },
@@ -156,7 +157,8 @@ internal fun ServerPersonalFlow(server: ServerPersonal, hidden: Boolean, onPriva
                                     else {
                                         go(origin)
                                         if (feedback.showSnackbar("Transaction deleted", actionLabel = "Undo") == SnackbarResult.ActionPerformed) {
-                                            write { server.undo(entry.id) }?.let { feedback.showSnackbar(it) }
+                                            val undoFailure = write { server.undo(entry.id) }
+                                            feedback.showSnackbar(undoFailure ?: "Transaction restored")
                                         }
                                     }
                                 }

@@ -1,5 +1,8 @@
 package com.finsync.ui.reports
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -306,7 +309,9 @@ private fun ServerExportScreen(server: ServerPersonal, back: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    val saveFile: (android.net.Uri?) -> Unit = { uri ->
+    var savedUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var savedFormat by rememberSaveable { mutableStateOf<PersonalExport?>(null) }
+    fun saveFile(uri: Uri?, format: PersonalExport) {
         val bytes = pending
         pending = null
         if (uri != null && bytes != null) {
@@ -315,6 +320,8 @@ private fun ServerExportScreen(server: ServerPersonal, back: () -> Unit) {
                     withContext(Dispatchers.IO) {
                         requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
                     }
+                    savedUri = uri
+                    savedFormat = format
                     message = "Report saved."
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -327,13 +334,19 @@ private fun ServerExportScreen(server: ServerPersonal, back: () -> Unit) {
             if (uri != null) error = "The report expired. Export it again."
         }
     }
-    val pdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PersonalExport.PDF.mimeType), saveFile)
-    val excel = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PersonalExport.EXCEL.mimeType), saveFile)
+    val pdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PersonalExport.PDF.mimeType)) {
+        saveFile(it, PersonalExport.PDF)
+    }
+    val excel = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PersonalExport.EXCEL.mimeType)) {
+        saveFile(it, PersonalExport.EXCEL)
+    }
     fun export(format: PersonalExport) {
         if (busy) return
         busy = true
         error = null
         message = null
+        savedUri = null
+        savedFormat = null
         scope.launch {
             try {
                 pending = server.export(YearMonth.parse(month), format)
@@ -354,8 +367,26 @@ private fun ServerExportScreen(server: ServerPersonal, back: () -> Unit) {
         item { MetalButton(onClick = { export(PersonalExport.PDF) }, enabled = !busy) { Text("Export PDF") } }
         item { MetalOutlineButton(onClick = { export(PersonalExport.EXCEL) }, enabled = !busy) { Text("Export Excel") } }
         if (busy) item { LinearProgressIndicator() }
-        error?.let { item { ErrorText(it) } }
         message?.let { item { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
+        val document = savedUri
+        val format = savedFormat
+        if (document != null && format != null) item {
+            val label = if (format == PersonalExport.PDF) "PDF" else "Excel"
+            MetalOutlineButton(onClick = {
+                error = null
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(document, format.mimeType)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    })
+                } catch (_: ActivityNotFoundException) {
+                    error = "No app can open this $label file. The report is saved. Install a viewer and try again."
+                } catch (_: SecurityException) {
+                    error = "Could not open this report. Open it from Files or export it again."
+                }
+            }) { Text("Open $label") }
+        }
+        error?.let { item { ErrorText(it) } }
     }
 }
 

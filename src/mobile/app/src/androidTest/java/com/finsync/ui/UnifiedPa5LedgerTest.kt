@@ -1,12 +1,18 @@
 package com.finsync.ui
 
+import android.accessibilityservice.AccessibilityService
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.finsync.BuildConfig
 import com.finsync.auth.*
 import com.finsync.domain.monthlyReport
+import com.finsync.domain.EntryType
 import com.finsync.domain.personalNetWorth
 import com.finsync.domain.walletBalance
 import com.finsync.ui.dashboard.*
@@ -81,6 +87,8 @@ class UnifiedPa5LedgerTest {
         reach("Notes (optional)").performTextInput(marker)
         reach("Save transaction").performClick()
         waitText("Personal transactions")
+        waitText("Transaction saved")
+        compose.onNodeWithText("Transaction saved").assertIsDisplayed()
         val saved = runBlocking { server.load().state.entries.single() }
         assertEquals(marker, saved.note)
         assertEquals(67_890L, saved.amount)
@@ -104,6 +112,137 @@ class UnifiedPa5LedgerTest {
         waitText("Transaction details")
         reach(marker).assertIsDisplayed()
         assertEquals(saved.id, runBlocking { server.load().state.entries.single().id })
+    }
+
+    @Test fun editDeleteAndUndoKeepServerHistorySearchAndFilters() {
+        val auth = account()
+        val server = ServerPersonal(auth)
+        val marker = "PA5 acceptance"
+        val initialNote = "$marker original"
+        val editedNote = "$marker updated"
+        val transactionId = runBlocking {
+            server.saveWallet(null, null, "PA5 history QA", WalletType.CASH, "500000")
+            val state = server.load().state
+            val walletId = state.wallets.single().id
+            val date = LocalDate.now().toString()
+            server.saveEntry(null, null, UUID.randomUUID().toString(), "80000", walletId,
+                EntryType.INCOME, state.categories.first { it.type == EntryType.INCOME }.id, date, "$marker income")
+            server.saveEntry(null, null, UUID.randomUUID().toString(), "12345", walletId,
+                EntryType.EXPENSE, state.categories.first { it.type == EntryType.EXPENSE }.id, date, initialNote)
+        }
+        fun reach(text: String): SemanticsNodeInteraction {
+            val node = compose.onNodeWithText(text)
+            if (runCatching { node.assertIsDisplayed() }.isFailure) {
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
+            }
+            return node
+        }
+        fun waitFor(text: String) = compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+        fun setText(label: String, value: String) = reach(label).performSemanticsAction(SemanticsActions.SetText) {
+            it(AnnotatedString(value))
+        }
+        fun assertHistory() {
+            waitFor("Personal transactions")
+            reach("Search transactions").assertTextContains(marker)
+            reach("Filters · 1 active").assertIsDisplayed()
+            compose.onNodeWithText("$marker income").assertDoesNotExist()
+        }
+        show(auth)
+        compose.onNodeWithText("Wallets", useUnmergedTree = true).performClick()
+        waitFor("PA5 history QA")
+        reach("All personal transactions").performClick()
+        setText("Search transactions", marker)
+        reach("Filters").performClick()
+        compose.onNodeWithText("Expense").performClick()
+        compose.onNodeWithText("Apply").performClick()
+        assertHistory()
+        reach(initialNote).performClick()
+        reach("Edit transaction").performClick()
+        setText("Amount (VND)", "24680")
+        setText("Notes (optional)", editedNote)
+        reach("Back").performClick()
+        compose.onNodeWithText("Keep editing").performClick()
+        reach("Notes (optional)").assertTextContains(editedNote)
+        reach("Save transaction").performClick()
+        waitFor("Transaction details")
+        reach(editedNote).assertIsDisplayed()
+        assertEquals(24_680L, runBlocking { server.load().state.entries.single { it.id == transactionId }.amount })
+        reach("Back").performClick()
+        assertHistory()
+        reach(editedNote).performClick()
+        reach("Delete transaction").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        reach(editedNote).assertIsDisplayed()
+        reach("Delete transaction").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        waitFor("Transaction deleted")
+        assertHistory()
+        compose.onNodeWithText(editedNote).assertDoesNotExist()
+        assertTrue(runBlocking { server.load().state.entries.none { it.id == transactionId } })
+        compose.onNodeWithText("Undo").performClick()
+        waitFor("Transaction restored")
+        assertHistory()
+        reach(editedNote).assertIsDisplayed()
+        val restored = runBlocking { server.load().state.entries.single { it.id == transactionId } }
+        assertEquals(24_680L, restored.amount)
+        assertEquals(editedNote, restored.note)
+    }
+
+    @Test fun exportReportsThroughAndroidFilesAndOpenPdf() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val suffix = arguments.getString("pa5ExportFileSuffix")
+        assumeTrue(!suffix.isNullOrBlank())
+        val auth = account()
+        val server = ServerPersonal(auth)
+        runBlocking {
+            server.saveWallet(null, null, "QA export wallet", WalletType.CASH, "500000")
+            val wallet = server.load().state.wallets.single().id
+            server.saveEntry(null, null, UUID.randomUUID().toString(), "24680", wallet,
+                EntryType.EXPENSE, server.expenseCategories().first().id, LocalDate.now().toString(), "PA5 export verification")
+        }
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun find(node: AccessibilityNodeInfo?, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            if (node == null || match(node)) return node
+            return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), match) }
+        }
+        fun save(label: String, extension: String) {
+            compose.onNodeWithText(label).performClick()
+            compose.waitUntil(20_000) {
+                find(automation.rootInActiveWindow) { it.isEditable && it.text?.endsWith(".$extension") == true } != null
+            }
+            val filename = requireNotNull(find(automation.rootInActiveWindow) { it.isEditable })
+            assertTrue(filename.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "FinSync-PA5-$suffix.$extension")
+            }))
+            val button = requireNotNull(find(automation.rootInActiveWindow) {
+                it.isClickable && it.text?.toString().equals("Save", ignoreCase = true)
+            })
+            assertTrue(button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            compose.waitUntil(20_000) { compose.onAllNodesWithText("Report saved.").fetchSemanticsNodes().isNotEmpty() }
+        }
+        show(auth)
+        compose.onNodeWithText("Reports", useUnmergedTree = true).performClick()
+        compose.waitUntil(20_000) { compose.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Export PDF or Excel"))
+        compose.onNodeWithText("Export PDF or Excel").performClick()
+        save("Export PDF", "pdf")
+        compose.onNodeWithText("Open PDF").performClick()
+        compose.waitUntil(20_000) {
+            automation.rootInActiveWindow?.packageName?.toString() == "com.google.android.apps.docs"
+        }
+        assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+        compose.waitUntil(15_000) { automation.rootInActiveWindow?.packageName?.toString() == BuildConfig.APPLICATION_ID }
+        save("Export Excel", "xlsx")
+        compose.onNodeWithText("Open Excel").performClick()
+        if (arguments.getString("noPa5ExcelViewer") == "true") {
+            compose.onNodeWithText("No app can open this Excel file. The report is saved. Install a viewer and try again.").assertIsDisplayed()
+        } else {
+            compose.waitUntil(15_000) {
+                automation.rootInActiveWindow?.packageName?.toString()?.let { it != BuildConfig.APPLICATION_ID } == true
+            }
+        }
     }
 
     @Test fun advisorShowsBasicAnalysisFromPa5() {
