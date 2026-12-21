@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 import java.time.LocalDate
-import com.finsync.bank.*
 
 data class FinanceState(
     val wallets: List<Wallet> = DemoFixtures.wallets,
@@ -28,33 +27,22 @@ data class FinanceState(
 
 /** Personal demo data plus an account-scoped device ledger for groups. */
 class FinanceViewModel : ViewModel() {
-    private val stream = MutableStateFlow(FinanceState())
-    private var personalObserver: Pair<Any, (PersonalLedger) -> Unit>? = null
+    private val state = MutableStateFlow(FinanceState())
+    val uiState = state.asStateFlow()
+    val personalToday: LocalDate get() = DemoFixtures.today
     private var personalWorkspace: String? = null
-    private val personalCache = mutableMapOf<String, PersonalLedger>()
-    var durablePersonal: Boolean = false
-    val personalToday: LocalDate get() = if (durablePersonal) LocalDate.now() else DemoFixtures.today
-    private val state = object {
-        var value: FinanceState
-            get() = stream.value
-            set(next) {
-                val before = stream.value.personalLedger()
-                stream.value = next
-                val after = next.personalLedger()
-                if (before != after) personalObserver?.second?.invoke(after)
-            }
-    }
-    val uiState = stream.asStateFlow()
-    fun observePersonal(owner: Any, listener: (PersonalLedger) -> Unit) { personalObserver = owner to listener }
-    fun stopObservingPersonal(owner: Any) { if (personalObserver?.first === owner) personalObserver = null }
-    fun restorePersonal(ledger: PersonalLedger) { state.value = state.value.withPersonal(ledger) }
+    private val personalCache = mutableMapOf<String, FinanceState>()
+
     fun selectPersonalWorkspace(workspace: String) {
         if (workspace == personalWorkspace) return
-        personalWorkspace?.let { personalCache[it] = state.value.personalLedger() }
-        val initial = if (personalWorkspace == null) state.value.personalLedger() else FinanceState().personalLedger()
-        personalWorkspace = workspace; durablePersonal = false
-        restorePersonal(personalCache[workspace] ?: initial)
+        val current = state.value
+        personalWorkspace?.let { personalCache[it] = current }
+        val next = personalCache[workspace] ?: FinanceState()
+        personalWorkspace = workspace
+        state.value = current.copy(wallets = next.wallets, entries = next.entries, categories = next.categories,
+            transfers = next.transfers, recentWalletId = next.recentWalletId, recentExpenseCategory = next.recentExpenseCategory)
     }
+
     val groupStorage = GroupLedgerPersistence(viewModelScope, { state.value }) { ledger ->
         state.value = state.value.copy(groups = ledger.groups, groupExpenses = ledger.expenses, settlements = ledger.settlements)
     }

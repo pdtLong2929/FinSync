@@ -5,11 +5,12 @@ import com.finsync.data.DemoFixtures
 import com.finsync.domain.*
 import com.finsync.ui.FinanceState
 
-fun FinanceState.toDashboardData(): DashboardData {
-    val monthEntries = entries.filter { it.date.month == DemoFixtures.today.month && it.date.year == DemoFixtures.today.year }
+fun FinanceState.toDashboardData(server: Boolean = false): DashboardData {
+    val today = if (server) java.time.LocalDate.now() else DemoFixtures.today
+    val monthEntries = entries.filter { it.date.month == today.month && it.date.year == today.year }
     val groupNets = groups.filter { it.joined }.map { groupBalances(it, groupExpenses, settlements)["me"] ?: 0L }
     return DemoDashboard.data.copy(
-        spendingTrend = spendingTrend(entries, java.time.YearMonth.from(DemoFixtures.today)).map { it.first.toString() to it.second },
+        spendingTrend = spendingTrend(entries, java.time.YearMonth.from(today)).map { it.first.toString() to it.second },
         group = GroupSummary(R.string.sample_group, groupNets.filter { it > 0 }.sum(), -groupNets.filter { it < 0 }.sum(), "All shared groups"),
         personal = PersonalSummary(personalNetWorth(wallets, entries),
             monthEntries.filter { it.type == EntryType.INCOME }.sumOf { it.amount },
@@ -20,6 +21,6 @@ fun FinanceState.toDashboardData(): DashboardData {
                 entry.note.ifBlank { entry.category }, "${entry.category} · ${wallets.find { it.id == entry.walletId }?.name} · ${entry.date}", category = entry.category)
         },
         diningSpent = monthEntries.filter { it.type == EntryType.EXPENSE && it.category == "Food" }.sumOf { it.amount },
-        diningLimit = budgets.find { it.category == "Food" && it.cycle == BudgetCycle.Monthly }?.limit ?: DemoDashboard.data.diningLimit,
+        diningLimit = budgets.find { it.category == "Food" && it.cycle == BudgetCycle.Monthly }?.limit ?: if (server) 0L else DemoDashboard.data.diningLimit,
     )
 }

@@ -129,9 +129,8 @@ class AuthFlowTest {
         compose.waitUntil(5_000) { auth.state.value.failure == AuthFailure.NotConnected }
         assertEquals(AuthPage.Register, auth.state.value.page); assertFalse(auth.state.value.authenticated)
         click("Back to sign in"); compose.onNodeWithText("Leave form").performClick()
-        click("Forgot password?"); input("Email address", "qa@example.com"); keyboard.close(compose); click("Continue")
-        compose.waitUntil(5_000) { auth.state.value.failure == AuthFailure.NotConnected }
-        assertEquals(AuthPage.ForgotPassword, auth.state.value.page)
+        assertEquals(AuthPage.Login, auth.state.value.page)
+        compose.onNodeWithText("Forgot password?").assertDoesNotExist()
         compose.onNodeWithText("Request received").assertDoesNotExist()
     }
     @Test fun loadingDisablesSubmissionAndFailurePreservesInput() {

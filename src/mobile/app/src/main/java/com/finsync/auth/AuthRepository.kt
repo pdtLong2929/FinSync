@@ -5,6 +5,7 @@ package com.finsync.auth
 interface AuthRepository {
     val requiresDisplayName: Boolean get() = false
     val supportsAccountApi: Boolean get() = false
+    val supportsPasswordRecovery: Boolean get() = false
     suspend fun signIn(email: String, password: String): AuthResult
     suspend fun register(email: String, password: String): AuthResult
     suspend fun register(email: String, password: String, displayName: String): AuthResult = register(email, password)

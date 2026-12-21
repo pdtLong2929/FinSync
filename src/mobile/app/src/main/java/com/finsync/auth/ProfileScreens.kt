@@ -30,7 +30,7 @@ fun ProfileScreen(user: AuthUser, profile: LocalProfile?, loading: Boolean, load
     onBack: () -> Unit, onWorkspace: () -> Unit, onSignOut: () -> Unit,
     accountApi: AuthRepository? = null, remoteBusy: Boolean = false, remoteFailure: AuthFailure? = null,
     onIdentity: (AuthUser) -> Unit = {}, onExpired: () -> Unit = {},
-    onFriends: (() -> Unit)? = null, onLocalSignOut: (() -> Unit)? = null, onBankNotifications: (() -> Unit)? = null) {
+    onFriends: (() -> Unit)? = null, onLocalSignOut: (() -> Unit)? = null) {
     var editing by rememberSaveable(user.id) { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var confirmLocalSignOut by rememberSaveable { mutableStateOf(false) }
@@ -57,8 +57,6 @@ fun ProfileScreen(user: AuthUser, profile: LocalProfile?, loading: Boolean, load
         } }
         if (onFriends != null) item { MetalOutlineButton(onClick = onFriends, enabled = !remoteBusy,
             modifier = Modifier.fillMaxWidth()) { Text("Friends & invitations") } }
-        if (onBankNotifications != null) item { MetalOutlineButton(onClick = onBankNotifications, enabled = !remoteBusy,
-            modifier = Modifier.fillMaxWidth()) { Text("Bank notifications") } }
         if (loading || remoteBusy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (remoteFailure != null) item { FinanceCard {
             ErrorText("Couldn't sign out on the server. Check your connection and try again.")
@@ -100,8 +98,8 @@ fun ProfileScreen(user: AuthUser, profile: LocalProfile?, loading: Boolean, load
             Text("Password recovery is not available yet.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } }
-        item { MetalButton(onClick = onWorkspace, enabled = !remoteBusy, modifier = Modifier.fillMaxWidth()) { Text("Open sample workspace") } }
-        item { Text("Financial screens still use sample data.", style = MaterialTheme.typography.bodySmall,
+        item { MetalButton(onClick = onWorkspace, enabled = !remoteBusy, modifier = Modifier.fillMaxWidth()) { Text("Open workspace") } }
+        item { Text("Open your financial workspace.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { MetalOutlineButton(onClick = { confirmSignOut = true }, enabled = !remoteBusy, modifier = Modifier.fillMaxWidth()) {
             Text(if (accountApi != null) "Sign out of account" else "Sign out on this device")

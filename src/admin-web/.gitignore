@@ -18,4 +18,10 @@ pnpm-debug.log*
 
 # ---- Misc ----
 *.local
+.env
+.env.*
+*.private.json
+.auth/
 .eslintcache
+playwright-report/
+test-results/

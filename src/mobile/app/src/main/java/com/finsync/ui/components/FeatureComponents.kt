@@ -31,6 +31,7 @@ import java.time.ZoneOffset
 import java.time.Instant
 
 enum class LoadState { Ready, Loading, Empty, Error, Offline }
+internal val LocalServerLedger = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,7 +86,7 @@ fun FeaturePage(title: String, onBack: (() -> Unit)? = null, dirty: Boolean = fa
 
 @Composable
 fun DemoNotice() {
-    Text("Sample workspace",
+    Text(if (LocalServerLedger.current) "Server ledger · VND" else "Sample workspace",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

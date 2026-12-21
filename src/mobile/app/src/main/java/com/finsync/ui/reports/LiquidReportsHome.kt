@@ -25,13 +25,14 @@ import java.time.YearMonth
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable internal fun LiquidReportsHome(state: FinanceState, onOpen: (String) -> Unit,
     mode: LoadState, onTransaction: (String) -> Unit) {
-    val today = DemoFixtures.today
+    val live = com.finsync.ui.components.LocalServerLedger.current
+    val today = if (live) java.time.LocalDate.now() else DemoFixtures.today
     var monthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     val month = YearMonth.parse(monthText)
     var monthMenu by remember { mutableStateOf(false) }
     var chart by rememberSaveable { mutableStateOf("Compare") }
     val chartMode = chart
-    var selected by rememberSaveable { mutableStateOf(-1) }
+    var selected by rememberSaveable { mutableIntStateOf(-1) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     val comparison = remember(state.entries, month, today) { expenseMonthComparison(state.entries, month, today) }
     val start = month.atDay(1)
@@ -147,9 +148,12 @@ import java.time.YearMonth
                     FinanceAction("Income & dates", com.finsync.R.drawable.ic_filter) { onOpen("analytics") },
                     FinanceAction("Budgets", com.finsync.R.drawable.ic_wallet) { onOpen("budgets") },
                     FinanceAction("Savings goals", com.finsync.R.drawable.ic_category_gift) { onOpen("goals") },
-                    FinanceAction("Spending guide", com.finsync.R.drawable.ic_category_education) { onOpen("insights") },
+                    FinanceAction(if (live) "AI Financial Advisor" else "Spending guide", com.finsync.R.drawable.ic_category_education) {
+                        onOpen(if (live) "ai-advisor" else "insights")
+                    },
                 ))
             }
+            if (live) TextButton(onClick = { onOpen("export") }) { Text("Export PDF or Excel") }
         }
     }
     if(showDetails && selected >= 0) ModalBottomSheet(onDismissRequest = { showDetails = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

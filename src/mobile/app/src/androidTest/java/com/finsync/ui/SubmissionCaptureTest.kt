@@ -27,7 +27,9 @@ class SubmissionCaptureTest {
             val state by finance.uiState.collectAsState()
             CompositionLocalProvider(LocalCategories provides state.categories) { key(page) {
                 when(page) {
-                    "transfer" -> TransferScreen(state, {}, {}, finance::transferWallets)
+                    "transfer" -> TransferScreen(state, {}, {}) { request, source, target, amount, note, _ ->
+                        finance.transferWallets(request, source, target, amount, note)?.let { TransferFailure(it) }
+                    }
                     "transfer-history" -> TransferHistoryScreen(state, false, {})
                     "split" -> GroupFlow(state, finance, "group/home/expense", {})
                     "settlement" -> GroupFlow(state, finance, "group/home/settle/linh/me", {})
@@ -90,7 +92,7 @@ class SubmissionCaptureTest {
                         page == "wallet-new" -> WalletFormScreen(null, {}, { _, _, _ -> null })
                         page == "wallet-detail" -> WalletDetailsScreen(wallet, state.entries, false, {}, {}, {}, {}, {})
                         page == "wallet-history" -> WalletHistoryScreen(wallet, state.entries, false, {})
-                        page == "transfer" -> TransferScreen(state, {}, {}, { _, _, _, _, _ -> null })
+                        page == "transfer" -> TransferScreen(state, {}, {}) { _, _, _, _, _, _ -> null }
                         page.startsWith("group") -> GroupFlow(state, finance, when(page) {
                             "group-new" -> "group-new"
                             "group-detail" -> "group/${group.id}"
