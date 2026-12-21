@@ -61,7 +61,7 @@ internal class AccountHttp(baseUrl: String, allowLocalHttp: Boolean) {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             // Avoid readNBytes: the client supports API26.
             val limit = if (path.startsWith("groups") || path.startsWith("categories") ||
-                path.startsWith("ai/analyses")) 2_097_152 else 65_536
+                path.startsWith("ai/analyses") || path == "people" || path.startsWith("notifications")) 2_097_152 else 65_536
             val buffer = ByteArray(limit + 1); var length = 0
             stream?.use { while (length < buffer.size) { val count = it.read(buffer, length, buffer.size - length); if (count < 0) break; length += count } }
             require(length <= limit)

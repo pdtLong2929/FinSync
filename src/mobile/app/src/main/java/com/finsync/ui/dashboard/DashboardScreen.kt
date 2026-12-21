@@ -49,6 +49,7 @@ fun DashboardScreen(
     onTransaction: (String) -> Unit = {},
     onHistory: () -> Unit = {},
     onBudgets: () -> Unit = {},
+    onAdvisor: (() -> Unit)? = null,
 ) {
     val palette = chromePalette()
     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(
@@ -70,7 +71,7 @@ fun DashboardScreen(
                     stringResource(R.string.retry), onRetry,
                 )
                 is DashboardUiState.Content -> DashboardContent(
-                    state, amountsHidden, onToggleAmounts, onGroups, onTransaction, onHistory, onBudgets,
+                    state, amountsHidden, onToggleAmounts, onGroups, onTransaction, onHistory, onBudgets, onAdvisor,
                 )
             }
         }
@@ -86,6 +87,7 @@ private fun DashboardContent(
     onTransaction: (String) -> Unit,
     onHistory: () -> Unit,
     onBudgets: () -> Unit,
+    onAdvisor: (() -> Unit)?,
 ) {
     val data = state.data
     val palette = chromePalette()
@@ -159,7 +161,8 @@ private fun DashboardContent(
                         Text(data.group.displayName ?: stringResource(data.group.name), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                     }
                 }
-                DashboardAdaptiveRow(breakpoint = LiquidTokens.transactionCompact,
+                if (!data.group.available) Text("Open groups to check the latest balances.")
+                else DashboardAdaptiveRow(breakpoint = LiquidTokens.transactionCompact,
                     first = { LabeledAmount(stringResource(R.string.owed_to_you), data.group.receivable, hidden, hiddenLabel) },
                     second = { LabeledAmount(stringResource(R.string.you_owe), data.group.payable, hidden, hiddenLabel) },
                 )
@@ -169,7 +172,8 @@ private fun DashboardContent(
         item("insight") {
             ChromePanel {
                 Text(stringResource(R.string.ai_title), style = MaterialTheme.typography.labelLarge, color = palette.accent)
-                Text(stringResource(R.string.ai_body), style = MaterialTheme.typography.bodyMedium)
+                if (onAdvisor != null) TextButton(onClick = onAdvisor) { Text("Analyze my monthly spending") }
+                else Text(stringResource(R.string.ai_body), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

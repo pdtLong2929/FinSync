@@ -19,6 +19,7 @@ import java.util.UUID
 
 @Composable internal fun ServerGroupFlow(server: ServerGroups, route: String, navigate: (String) -> Unit,
     feedback: (String) -> Unit) {
+    val people = com.finsync.social.LocalPeopleController.current
     val snapshot by server.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(server) { if (server.state.value.loading) server.refresh() }
@@ -57,10 +58,12 @@ import java.util.UUID
                             if (error == null) { navigate(""); feedback("Joined server group") }
                         } }) { Text("Confirm join") } }, dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
                 }
+                route == "friends" && people != null -> com.finsync.social.PeopleScreen(people) { navigate("") }
                 group == null && route.isNotEmpty() -> MissingGroupRecord({ navigate("") }, snapshot.busy)
                 group == null -> Column {
                     TextButton(onClick = { scope.launch { server.refresh() } }) { Text("Refresh server groups") }
                     GroupListScreen(state, { navigate("group/$it") }, { navigate("group/new") }, { "Use a server invitation token." },
+                        onPeople = if (people == null) null else ({ navigate("friends") }),
                         onCode = { navigate("group/join-server") })
                 }
                 else -> {
@@ -73,11 +76,17 @@ import java.util.UUID
                         route.endsWith("/members") -> MembersScreen(group, state, { navigate(home) },
                             { id, name, remove -> server.addMember(id, name, remove) }, ::section,
                             onInvite = { navigate("$home/invite-server") })
+                        route.endsWith("/invite-account") && people != null ->
+                            com.finsync.social.InviteMembersScreen(group, people, { navigate("$home/invite-server") }, { navigate("friends") })
                         route.endsWith("/invite-server") -> {
                             var token by remember { mutableStateOf<String?>(null) }
                             var error by remember { mutableStateOf<String?>(null) }
                             var busy by remember { mutableStateOf(false) }
                             FeaturePage("Invite to server group", { navigate("$home/members") }) {
+                                if (people != null && group.owner == "me") item {
+                                    MetalButton(onClick = { navigate("$home/invite-account") }) { Text("Invite by account or friend") }
+                                    Text("Invitations appear in the recipient’s FinSync inbox for 24 hours.")
+                                }
                                 item { Text("Create a single-use invitation valid for 24 hours. Share it privately with the person you want to join.") }
                                 token?.let { value -> item { ChromeTextField(value, {}, label = { Text("Invitation token") }, readOnly = true)
                                     MetalButton(onClick = { clipboard.setText(AnnotatedString(value)); feedback("Invitation copied") }) { Text("Copy invitation token") } } }

@@ -133,7 +133,7 @@ class AuthBackendIntegrationTest {
         assertNull(repo.sessions.get())
     }
 
-    @Test fun duplicateRegistrationAndUnsupportedRecoveryIsHidden() {
+    @Test fun duplicateRegistrationAndRecoveryRequest() {
         val email = "android-duplicate-${UUID.randomUUID()}@example.test"
         val password = "Local-${UUID.randomUUID()}"
         val prepared = runBlocking { repo.register(email, password, "Duplicate QA") }
@@ -148,8 +148,12 @@ class AuthBackendIntegrationTest {
         captureScreen("auth-live-duplicate-email", compose, nativeWindow = true)
         click("Back to sign in"); compose.onNodeWithText("Leave form").performClick()
         assertEquals(AuthPage.Login, auth.state.value.page)
-        compose.onNodeWithText("Forgot password?").assertDoesNotExist()
-        compose.onNodeWithText("Request received").assertDoesNotExist()
+        click("Forgot password?")
+        input("Email address", email)
+        click("Continue")
+        await { auth.state.value.page == AuthPage.ResetFeedback }
+        assertNull(repo.sessions.get())
+        compose.onNodeWithText("Reset token").assertExists()
     }
 
     @Test fun unreachableBackendIsOfflineAndNeverStoresSession() = runBlocking {

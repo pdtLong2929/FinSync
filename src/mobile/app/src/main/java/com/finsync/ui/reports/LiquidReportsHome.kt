@@ -37,7 +37,8 @@ import java.time.YearMonth
     val comparison = remember(state.entries, month, today) { expenseMonthComparison(state.entries, month, today) }
     val start = month.atDay(1)
     val end = comparison.current.end
-    val report = remember(state.entries, start, end) { periodReport(state.entries, start, end) }
+    val totals = rememberServerReport(start, end, month)
+    val report = totals.report ?: remember(state.entries, start, end) { periodReport(state.entries, start, end) }
     val question = if(chartMode == "Trend") AnalyticsQuestion.Trend else AnalyticsQuestion.Categories
     val plot = remember(state.entries, state.categories, state.budgets, start, end, question) {
         analyticsResult(state.entries, state.categories, state.budgets, start, end, null, null, question, today)
@@ -48,6 +49,7 @@ import java.time.YearMonth
     val chosenPoint = plot.points.getOrNull(selected)
     val selectedEntries = if(chartMode == "Compare") chosenPeriod.entries else chosenPoint?.entries.orEmpty()
     FeaturePage("Reports", compact = true) {
+        if (totals.failed) item { Text("Server totals unavailable. Showing the loaded transactions.") }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Box {

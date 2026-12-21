@@ -427,7 +427,24 @@ public class GroupServiceImpl implements GroupService {
             }
             target.setUser(user);
             members.flush();
-        } else if (existingMembership.isPresent()) {
+        } else {
+            joinAccount(group, user, now);
+        }
+
+        inv.setUseCount(inv.getUseCount() + 1);
+        invitations.flush();
+
+        GroupWallet wallet = wallets.findByGroupId(group.getId()).orElseThrow();
+        return buildGroupDetail(group, wallet);
+    }
+
+    // Caller holds the group lock and has verified the invitation and its recipient.
+    void joinAccount(ExpenseGroup group, User user, Instant now) {
+        var existingMembership = members.findByGroupIdAndUserId(group.getId(), user.getId());
+        if (existingMembership.isPresent() && existingMembership.get().isActive()) {
+            throw new ApiException(409, "ALREADY_GROUP_MEMBER", "Already a group member");
+        }
+        if (existingMembership.isPresent()) {
             ensureCapacity(group.getId());
             GroupMember rejoining = existingMembership.get();
             rejoining.setStatus(GroupMemberStatus.ACTIVE);
@@ -448,12 +465,6 @@ public class GroupServiceImpl implements GroupService {
             member.setJoinedAt(now);
             members.saveAndFlush(member);
         }
-
-        inv.setUseCount(inv.getUseCount() + 1);
-        invitations.flush();
-
-        GroupWallet wallet = wallets.findByGroupId(group.getId()).orElseThrow();
-        return buildGroupDetail(group, wallet);
     }
 
     private void ensureCapacity(UUID groupId) {

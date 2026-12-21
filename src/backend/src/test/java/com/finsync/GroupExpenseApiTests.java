@@ -184,4 +184,34 @@ class GroupExpenseApiTests {
         assertEquals(200, cats.status());
         assertTrue(cats.body().size() >= 8);
     }
+
+    @Test
+    void onlyRecipientCanAcceptFriendshipOrJoinGroup() throws Exception {
+        var owner = account("Owner").accessToken();
+        var recipient = account("Recipient").accessToken();
+        var outsider = account("Other").accessToken();
+        String email = call("GET", "/users/me", null, recipient).body().get("email").stringValue();
+        var request = Map.of("email", email);
+        assertEquals(201, call("POST", "/people", request, owner).status());
+        assertEquals(409, call("POST", "/people", request, owner).status());
+        String id = call("GET", "/people", null, recipient).body().get(0).get("id").stringValue();
+        String path = "/people/" + id;
+        assertEquals(404, call("POST", path + "/accept", null, owner).status());
+        assertEquals(404, call("DELETE", path, null, outsider).status());
+        assertEquals(204, call("POST", path + "/accept", null, recipient).status());
+        assertTrue(call("GET", "/people", null, owner).body().get(0).get("accepted").asBoolean());
+        assertEquals(204, call("DELETE", path, null, owner).status());
+
+        String group = call("POST", "/groups", Map.of("name", "Together", "currencyCode", "VND",
+                "guestMemberNames", List.of()), owner).body().get("id").stringValue();
+        var invite = Map.of("email", email, "groupId", group);
+        assertTrue(call("POST", "/people", invite, outsider).status() >= 400);
+        assertEquals(201, call("POST", "/people", invite, owner).status());
+        String accept = "/people/" + call("GET", "/people", null, recipient).body().get(0).get("id").stringValue() + "/accept";
+        assertEquals(404, call("POST", accept, null, outsider).status());
+        assertEquals(204, call("POST", accept, null, recipient).status());
+        assertEquals(404, call("POST", accept, null, recipient).status());
+        assertEquals(200, call("GET", "/groups/" + group, null, recipient).status());
+        assertEquals(409, call("POST", "/people", invite, owner).status());
+    }
 }

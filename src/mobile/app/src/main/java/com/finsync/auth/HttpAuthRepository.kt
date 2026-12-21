@@ -45,7 +45,28 @@ class HttpAuthRepository(internal val baseUrl: String, allowLocalHttp: Boolean =
             .put("password", password).put("displayName", displayName.trim())).checked()
         AuthResult.Registered(parseUser(body))
     }
-    override suspend fun requestPasswordReset(email: String): AuthResult = AuthResult.Failed(AuthFailure.Unsupported)
+    override val supportsPasswordRecovery = true
+    override suspend fun requestPasswordReset(email: String) = authResult {
+        http.call("POST", "auth/password/forgot", JSONObject().put("email", email.trim())).checked()
+        AuthResult.Completed
+    }
+
+    internal suspend fun resetPassword(token: String, password: String) {
+        http.call("POST", "auth/password/reset", JSONObject().put("token", token.trim())
+            .put("newPassword", password)).checked()
+    }
+
+    internal suspend fun peopleRequest(method: String, id: UUID? = null, body: JSONObject? = null) =
+        accountLock.withLock {
+            val path = if (id == null) "people" else if (method == "POST") "people/$id/accept" else "people/$id"
+            protectedCall(method, path, body)
+        }
+
+    internal suspend fun accountRequest(method: String, path: String, body: JSONObject? = null) =
+        accountLock.withLock {
+            require(path.substringBefore('/').substringBefore('?') in setOf("auth", "notifications", "exchange-rates"))
+            protectedCall(method, path, body).checked()
+        }
     override suspend fun loadProfile(): AuthUser = accountLock.withLock {
         val owner = sessions.get() ?: throw AccountApiException(AuthFailure.SessionExpired)
         val user = parseUser(protectedCall("GET", "users/me", expected = owner).checked())

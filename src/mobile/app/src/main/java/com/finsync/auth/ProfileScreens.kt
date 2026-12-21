@@ -31,6 +31,12 @@ fun ProfileScreen(user: AuthUser, profile: LocalProfile?, loading: Boolean, load
     accountApi: AuthRepository? = null, remoteBusy: Boolean = false, remoteFailure: AuthFailure? = null,
     onIdentity: (AuthUser) -> Unit = {}, onExpired: () -> Unit = {},
     onFriends: (() -> Unit)? = null, onLocalSignOut: (() -> Unit)? = null) {
+    var tool by remember(user.id) { mutableStateOf<AccountTool?>(null) }
+    val selected = tool
+    if (selected != null && accountApi is HttpAuthRepository) {
+        AccountToolPage(accountApi, selected, { tool = null }, onExpired)
+        return
+    }
     var editing by rememberSaveable(user.id) { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var confirmLocalSignOut by rememberSaveable { mutableStateOf(false) }
@@ -95,8 +101,9 @@ fun ProfileScreen(user: AuthUser, profile: LocalProfile?, loading: Boolean, load
             Text("Account & security", style = MaterialTheme.typography.titleMedium)
             Text("Email and password use your registered account. You'll need to sign in again when the app restarts.",
                 style = MaterialTheme.typography.bodyMedium)
-            Text("Password recovery is not available yet.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (accountApi is HttpAuthRepository) AccountTool.entries.forEach { option ->
+                TextButton(onClick = { tool = option }, enabled = !remoteBusy) { Text(option.title) }
+            }
         } }
         item { MetalButton(onClick = onWorkspace, enabled = !remoteBusy, modifier = Modifier.fillMaxWidth()) { Text("Open workspace") } }
         item { Text("Open your financial workspace.", style = MaterialTheme.typography.bodySmall,

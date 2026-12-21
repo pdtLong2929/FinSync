@@ -160,8 +160,16 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
         personalAccount?.takeIf { it.sessions.get() != null }?.let { com.finsync.ui.wallets.ServerPersonal(it) }
     }
     var liveLedger by remember(serverPersonal) { mutableStateOf<ServerPersonalSnapshot?>(null) }
-    var liveError by remember(serverPersonal) { mutableStateOf(false) }
     var liveRetry by remember { mutableIntStateOf(0) }
+    var groupBalances by remember(serverGroups) { mutableStateOf<List<Long>?>(null) }
+    LaunchedEffect(serverGroups, destination, route, liveRetry) {
+        if (serverGroups != null && destination == Destination.Overview && route.isEmpty()) {
+            groupBalances = try { serverGroups.overviewBalances() }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { null }
+        }
+    }
+    var liveError by remember(serverPersonal) { mutableStateOf(false) }
     LaunchedEffect(serverPersonal, route, destination, liveRetry) {
         if (serverPersonal != null && (destination == Destination.Overview || destination == Destination.Reports) &&
             !route.startsWith("server-personal") && !route.startsWith("server-reports") && route != "ai-advisor") {
@@ -316,7 +324,8 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                             listOf("Server groups", "On this device"), if (deviceGroups) "On this device" else "Server groups",
                             { deviceGroups = it == "On this device" })
                         if (serverGroups != null && (!deviceGroups || !com.finsync.BuildConfig.DEBUG)) com.finsync.groups.ServerGroupFlow(serverGroups, route, navigateTo, notifySaved)
-                        else CompositionLocalProvider(com.finsync.groups.LocalServerGroups provides null) { GroupFlow(financeState, finance, route,
+                        else CompositionLocalProvider(com.finsync.groups.LocalServerGroups provides null,
+                            com.finsync.social.LocalPeopleController provides com.finsync.social.LocalDevicePeople.current) { GroupFlow(financeState, finance, route,
                         navigateTo, notifySaved, onUndo = { message, restore ->
                             scope.launch {
                                 snackbarHost.currentSnackbarData?.dismiss()
@@ -349,7 +358,7 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                     else if (destination == Destination.Reports) ReportFlow(liveLedger?.state ?: financeState, finance, route,
                         navigateTo, notifySaved, onTransaction = { if (serverPersonal != null) navigateTo("server-personal/entry/$it") else { transactionOrigin = route; navigateTo("transaction/$it") } })
                     else if (destination == Destination.Overview) DashboardScreen(
-                        state = if (serverPersonal != null) DashboardUiState.Content(requireNotNull(liveLedger).state.toDashboardData(server = true)) else if (dashboardState is DashboardUiState.Content) dashboardState.copy(data = financeState.toDashboardData()) else dashboardState,
+                        state = if (serverPersonal != null) DashboardUiState.Content(requireNotNull(liveLedger).state.toDashboardData(server = true, serverBalances = groupBalances)) else if (dashboardState is DashboardUiState.Content) dashboardState.copy(data = financeState.toDashboardData()) else dashboardState,
                         amountsHidden = amountsHidden,
                         onToggleAmounts = { amountsHidden = !amountsHidden },
                         onGroups = { destinationName = Destination.Groups.name },
@@ -358,6 +367,10 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                         modifier = contentModifier,
                         onTransaction = { if (serverPersonal != null) route = "server-personal/entry/$it" else { transactionOrigin = ""; route = "transaction/$it" } },
                         onHistory = { route = if (serverPersonal != null) "server-personal/transactions" else "transactions" },
+                        onAdvisor = if (serverPersonal == null) null else ({
+                            destinationName = Destination.Reports.name
+                            route = "ai-advisor"
+                        }),
                         onBudgets = { destinationName = Destination.Reports.name; route = "budgets" },
                     ) else PlaceholderScreen(destination, { destinationName = Destination.Overview.name }, contentModifier)
                     }

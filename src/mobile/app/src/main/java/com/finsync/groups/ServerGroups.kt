@@ -47,6 +47,16 @@ internal class ServerGroups(private val auth: HttpAuthRepository) {
         }
         throw IllegalStateException(message)
     }
+    suspend fun overviewBalances(): List<Long> =
+        call("GET", "groups").getJSONArray("items").objects()
+            .filter { it.getString("currencyCode") == "VND" }
+            .map { it.vnd("callerNetBalance") }
+
+    suspend fun remind(group: String, expense: String): String {
+        val result = call("POST", "groups/$group/expenses/$expense/remind")
+        return "Sent: ${result.getInt("sentCount")} · Already reminded: ${result.getInt("skippedAlreadySentCount")}"
+    }
+
     private fun failure(error: Exception) = when (error) {
         is AccountApiException -> when (error.reason) {
             AuthFailure.SessionExpired -> "Your session expired. Sign in again."

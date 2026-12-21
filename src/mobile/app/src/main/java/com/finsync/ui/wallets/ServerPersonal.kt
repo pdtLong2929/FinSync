@@ -60,6 +60,18 @@ private interface PersonalApi {
     @POST("api/v1/transactions/{id}/undo")
     suspend fun undoTransaction(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 
+    @GET("api/v1/reports/personal/cashflow")
+    suspend fun cashflow(@Header("Authorization") token: String, @Query("fromDate") from: String,
+        @Query("toDate") to: String, @Query("currencyCode") currency: String): Response<ResponseBody>
+
+    @GET("api/v1/reports/personal/mom")
+    suspend fun comparison(@Header("Authorization") token: String, @Query("month") month: String,
+        @Query("currencyCode") currency: String): Response<ResponseBody>
+
+    @POST("api/v1/{resource}/{id}/{action}")
+    suspend fun archivePlan(@Header("Authorization") token: String, @Path("resource") resource: String,
+        @Path("id") id: String, @Path("action") action: String): Response<ResponseBody>
+
     @GET("api/v1/budgets")
     suspend fun budgets(@Header("Authorization") token: String, @Query("currencyCode") currency: String,
         @Query("includeArchived") archived: Boolean): Response<ResponseBody>
@@ -71,7 +83,7 @@ private interface PersonalApi {
     suspend fun editBudget(@Header("Authorization") token: String, @Path("id") id: String, @Body body: RequestBody): Response<ResponseBody>
 
     @GET("api/v1/savings-goals")
-    suspend fun goals(@Header("Authorization") token: String): Response<ResponseBody>
+    suspend fun goals(@Header("Authorization") token: String, @Query("includeArchived") archived: Boolean = false): Response<ResponseBody>
 
     @GET("api/v1/savings-goals/{id}")
     suspend fun goal(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
@@ -238,7 +250,18 @@ internal class ServerPersonal(private val auth: HttpAuthRepository) {
         .filter { it.isNull("archivedAt") && it.getString("type") == "EXPENSE" }
         .map { Category(it.getString("name"), EntryType.EXPENSE, it.getString("id")) }
 
-    suspend fun budgets(): List<JSONObject> = call { budgets(it, "VND", false) }.rows("items")
+    suspend fun cashflow(start: LocalDate, end: LocalDate) =
+        call { cashflow(it, start.toString(), end.toString(), "VND") }.rows("currencies")
+            .firstOrNull { it.getString("currencyCode") == "VND" }
+
+    suspend fun comparison(month: YearMonth) = call { comparison(it, month.toString(), "VND") }
+
+    suspend fun archivePlan(budget: Boolean, id: String, archived: Boolean) {
+        call { archivePlan(it, if (budget) "budgets" else "savings-goals", id,
+            if (archived) "archive" else "unarchive") }
+    }
+
+    suspend fun budgets(includeArchived: Boolean = false): List<JSONObject> = call { budgets(it, "VND", includeArchived) }.rows("items")
 
     suspend fun saveBudget(id: String?, version: Long?, categoryId: String, cycle: BudgetCycle,
         limit: Long, date: LocalDate): JSONObject {
@@ -253,7 +276,7 @@ internal class ServerPersonal(private val auth: HttpAuthRepository) {
         }
     }
 
-    suspend fun goals(): List<JSONObject> = call { goals(it) }.rows("items")
+    suspend fun goals(includeArchived: Boolean = false): List<JSONObject> = call { goals(it, includeArchived) }.rows("items")
         .filter { it.getString("currencyCode") == "VND" }
 
     suspend fun goal(id: String): JSONObject = call { goal(it, id) }

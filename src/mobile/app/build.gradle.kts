@@ -10,6 +10,8 @@ require(releaseQaTlsRes == null || releaseQa) { "Local CA resources are only all
 fun quoted(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 android {
+    // The opt-in JVM HTTP test uses android.util.Log without an Android runtime.
+    testOptions.unitTests.isReturnDefaultValues = providers.environmentVariable("FINSYNC_TEST_PORT").isPresent
     namespace = "com.finsync"
     compileSdk = 37
 
@@ -60,6 +62,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20250517")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)

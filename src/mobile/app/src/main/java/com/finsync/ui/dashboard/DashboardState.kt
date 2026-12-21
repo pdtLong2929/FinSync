@@ -12,6 +12,7 @@ data class GroupSummary(
     val receivable: Long,
     val payable: Long,
     val displayName: String? = null,
+    val available: Boolean = true,
 )
 data class PersonalTransaction(
     val id: String,

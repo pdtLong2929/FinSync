@@ -34,7 +34,7 @@ import java.time.YearMonth
 import java.util.UUID
 
 private data class ServerBudget(val budget: Budget, val categoryId: String, val version: Long,
-    val start: String, val end: String, val spent: Long, val remaining: Long, val alert: String)
+    val start: String, val end: String, val spent: Long, val remaining: Long, val alert: String, val archived: Boolean)
 
 private fun JSONObject.money(key: String) = getString(key).toBigDecimal().longValueExact()
 
@@ -42,7 +42,7 @@ private fun JSONObject.toServerBudget() = ServerBudget(
     Budget(getString("id"), getString("categoryName"), money("limitAmount"),
         if (getString("periodType") == "WEEKLY") BudgetCycle.Weekly else BudgetCycle.Monthly),
     getString("categoryId"), getLong("version"), getString("periodStart"), getString("periodEnd"),
-    money("spentAmount"), money("remainingAmount"), getString("alertLevel"),
+    money("spentAmount"), money("remainingAmount"), getString("alertLevel"), getBoolean("archived"),
 )
 
 @Composable
@@ -73,12 +73,12 @@ internal fun ServerReportEntry(initialRoute: String = "home", onBack: () -> Unit
         loading = true
         try {
             when (route) {
-                "budgets" -> budgets = server.budgets().map { it.toServerBudget() }
+                "budgets" -> budgets = server.budgets(includeArchived = true).map { it.toServerBudget() }
                 "budget-form" -> {
                     budgets = server.budgets().map { it.toServerBudget() }
                     ledger = FinanceState(categories = server.expenseCategories())
                 }
-                "goals" -> goals = server.goals()
+                "goals" -> goals = server.goals(includeArchived = true)
                 "goal-form", "goal-detail", "contribution" -> {
                     detail = selected?.let { server.goal(it) }
                     if (route == "contribution") ledger = server.load().state
@@ -136,7 +136,8 @@ internal fun ServerReportEntry(initialRoute: String = "home", onBack: () -> Unit
                             else -> "Within budget"
                         }, color = color)
                         Text("Remaining: ${formatVnd(row.remaining)}")
-                        MetalOutlineButton(onClick = { selected = budget.id; route = "budget-form" }) {
+                        ArchivePlan(server, true, budget.id, row.archived) { refresh++ }
+                        if (!row.archived) MetalOutlineButton(onClick = { selected = budget.id; route = "budget-form" }) {
                             Text("Edit ${budget.category} budget")
                         }
                     } }
@@ -160,7 +161,8 @@ internal fun ServerReportEntry(initialRoute: String = "home", onBack: () -> Unit
                     if (goals.isEmpty()) item { Text("No server savings goals yet.") }
                     items(goals, key = { it.getString("id") }) { goal -> FinanceCard {
                         GoalSummary(goal)
-                        MetalOutlineButton(onClick = { selected = goal.getString("id"); route = "goal-detail" }) {
+                        ArchivePlan(server, false, goal.getString("id"), goal.getBoolean("archived")) { refresh++ }
+                        if (!goal.getBoolean("archived")) MetalOutlineButton(onClick = { selected = goal.getString("id"); route = "goal-detail" }) {
                             Text("View savings goal")
                         }
                     } }
@@ -406,4 +408,29 @@ private fun reportError(failure: Exception): String = when ((failure as? Persona
     409 -> "The request conflicts with a server record. Go back and reopen it before retrying."
     400, 422 -> "The server rejected this request. Check the amount, dates and the wallet's available or reserved balance."
     else -> "Could not complete the request. Check your connection and try again."
+}
+
+@Composable
+private fun ArchivePlan(server: ServerPersonal, budget: Boolean, id: String, archived: Boolean, reload: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    val action = if (archived) "Restore" else "Archive"
+    val name = if (budget) "budget" else "savings goal"
+    if (archived) Text("Archived")
+    TextButton(enabled = !busy, onClick = { confirm = true }) { Text("$action $name") }
+    ErrorText(error)
+    if (confirm) MetalDialog(onDismissRequest = { confirm = false },
+        title = { Text("$action this $name?") },
+        text = { Text("Your transaction history will be kept.") },
+        confirmButton = { TextButton(onClick = {
+            confirm = false
+            busy = true
+            scope.launch {
+                try { error = change(reload) { server.archivePlan(budget, id, !archived) } }
+                finally { busy = false }
+            }
+        }) { Text(action) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }

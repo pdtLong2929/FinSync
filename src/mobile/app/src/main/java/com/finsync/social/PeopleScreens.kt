@@ -45,8 +45,12 @@ internal fun connectionLabel(status: ConnectionStatus) = when (status) {
         }
         return
     }
+    LaunchedEffect(controller) { if (controller.repository.connected) controller.reload() }
     FeaturePage("Friends & invitations", { if (!state.busy) onBack() }, compact = true) {
         item { PeopleNotice(controller) }
+        if (controller.repository.connected) item {
+            TextButton(onClick = { scope.launch { controller.reload() } }, enabled = !state.loading && !state.busy) { Text("Refresh") }
+        }
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (state.loadFailed) item { ErrorText(state.error); TextButton(onClick = { scope.launch { controller.reload() } }) { Text("Try again") } }
         else if (!state.loading) {
@@ -91,7 +95,7 @@ internal fun connectionLabel(status: ConnectionStatus) = when (status) {
     confirm?.let { command ->
         val accepting = command is PeopleCommand.ReplyFriend && command.accept || command is PeopleCommand.ReplyInvite && command.accept
         MetalDialog(onDismissRequest = { confirm = null }, title = { Text(if (accepting) "Accept invitation?" else "Confirm change?") },
-            text = { Text(if (command is PeopleCommand.RemoveFriend) "This changes your friends list only. Existing shared expenses and group memberships are retained." else "Review this action before continuing. Unsent drafts have not been delivered to anyone.") },
+            text = { Text(if (command is PeopleCommand.RemoveFriend) "This changes your friends list only. Existing shared expenses and group memberships are retained." else if (controller.repository.connected) "This updates the request for both accounts." else "This changes only your drafts on this device.") },
             confirmButton = { TextButton(onClick = { confirm = null; run(command) }, enabled = !state.busy) { Text("Confirm") } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } })
     }

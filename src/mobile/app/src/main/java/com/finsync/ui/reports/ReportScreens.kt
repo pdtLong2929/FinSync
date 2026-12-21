@@ -76,11 +76,14 @@ fun ReportsScreen(state: FinanceState, page: String, onOpen: (String) -> Unit, m
     val chartEnd = if (start <= today) minOf(end, today) else end
     val periodLabel = if (rangeMode) "$start to $end" else month
     val selectedEntries = remember(state.entries, start, end) { periodEntries(state.entries, start, end) }
-    val report = remember(state.entries, start, end) { periodReport(state.entries, start, end) }
+    val totals = rememberServerReport(start, end, selectedMonth.takeUnless { rangeMode })
+    val report = totals.report ?: remember(state.entries, start, end) { periodReport(state.entries, start, end) }
     val previous = remember(state.entries, selectedMonth) { monthlyReport(state.entries, selectedMonth.minusMonths(1)) }
+    val previousExpenses = totals.previousExpenses ?: previous.expenses
     val trend = remember(state.entries, end) { spendingTrend(state.entries, YearMonth.from(end)) }
     val title = when (page) { "analytics" -> "Income and expenses"; "categories" -> "Category breakdown"; else -> "Financial reports" }
     FeaturePage(title, if (page.isEmpty()) null else ({ onOpen("") })) {
+        if (totals.failed) item { Text("Server totals unavailable. Showing the loaded transactions.") }
         item { Text("Personal activity · VND", style = MaterialTheme.typography.labelLarge) }
         if(page.isEmpty()) item { ReportChartPreviews(state, mode,
             { chart -> onOpen("$chart?start=$start&end=$chartEnd") }, start, chartEnd) }
@@ -104,9 +107,9 @@ fun ReportsScreen(state: FinanceState, page: String, onOpen: (String) -> Unit, m
             if (!rangeMode && mode in listOf(LoadState.Ready, LoadState.Offline)) item { FinanceCard {
                 Text("${friendlyMonth(selectedMonth)} spending", style = MaterialTheme.typography.titleMedium)
                 Text(formatVnd(report.expenses), style = MaterialTheme.typography.headlineLarge)
-                val delta = report.expenses - previous.expenses
-                if (previous.expenses == 0L) Text("No expense data for ${friendlyMonth(selectedMonth.minusMonths(1))}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else Text("${if (delta > 0) "↑" else if (delta < 0) "↓" else "="} ${"%.0f".format(Locale.ENGLISH, kotlin.math.abs(delta.toDouble()) * 100 / previous.expenses)}% · vs ${friendlyMonth(selectedMonth.minusMonths(1))}")
+                val delta = report.expenses - previousExpenses
+                if (previousExpenses == 0L) Text("No expense data for ${friendlyMonth(selectedMonth.minusMonths(1))}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Text("${if (delta > 0) "↑" else if (delta < 0) "↓" else "="} ${"%.0f".format(Locale.ENGLISH, kotlin.math.abs(delta.toDouble()) * 100 / previousExpenses)}% · vs ${friendlyMonth(selectedMonth.minusMonths(1))}")
                 if (selectedMonth == YearMonth.from(today)) Text("Month to date · previous month in full", style = MaterialTheme.typography.labelSmall)
             } }
         if (mode in listOf(LoadState.Ready, LoadState.Offline) && (report.income != 0L || report.expenses != 0L)) {

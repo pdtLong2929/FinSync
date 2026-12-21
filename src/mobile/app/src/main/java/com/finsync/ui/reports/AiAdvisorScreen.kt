@@ -64,7 +64,7 @@ private fun parseAnalysis(body: JSONObject): Analysis {
 internal fun AiAdvisorScreen(onBack: () -> Unit) {
     val account = LocalAiAccount.current
     val scope = rememberCoroutineScope()
-    val months = remember { (0L..11L).map { YearMonth.now().minusMonths(it).toString() } }
+    val months = remember { (0L..12L).map { YearMonth.now().plusMonths(1).minusMonths(it).toString() } }
     var month by rememberSaveable { mutableStateOf(months.first()) }
     var result by remember { mutableStateOf<Analysis?>(null) }
     var review by remember { mutableStateOf<BudgetReview?>(null) }
@@ -140,7 +140,7 @@ internal fun AiAdvisorScreen(onBack: () -> Unit) {
     FeaturePage("AI Financial Advisor", onBack) {
         item {
             if (account == null) Text("Sign in to analyze your server ledger.")
-            else Text("Select a budget month. The advisor reviews the preceding month of server activity.")
+            else Text("Select a budget month. The advisor reviews server activity for ${YearMonth.parse(month).minusMonths(1)}.")
         }
         if (account != null) item {
             if (!busy && pendingApply == null) OptionPicker("Budget month", month, months) {

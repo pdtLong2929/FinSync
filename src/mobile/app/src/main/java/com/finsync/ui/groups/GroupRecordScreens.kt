@@ -26,8 +26,30 @@ internal fun SharedExpenseDetailsScreen(group: ExpenseGroup, expense: GroupExpen
     var confirm by rememberSaveable { mutableStateOf(false) }
     val server = com.finsync.groups.LocalServerGroups.current
     val editable = server == null && canEditExpense(group, expense)
+    val scope = rememberCoroutineScope()
+    var sending by remember { mutableStateOf(false) }
+    var reminder by remember { mutableStateOf<String?>(null) }
+    var askReminder by remember { mutableStateOf(false) }
+    if (askReminder && server != null) MetalDialog(onDismissRequest = { askReminder = false },
+        title = { Text("Send debt reminders?") },
+        text = { Text("Notify eligible members with outstanding debts for this expense.") },
+        confirmButton = { TextButton(onClick = {
+            askReminder = false
+            sending = true
+            scope.launch {
+                try { reminder = server.remind(group.id, expense.id) }
+                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Exception) { reminder = "Could not send reminders. Refresh the group and try again." }
+                finally { sending = false }
+            }
+        }) { Text("Send") } },
+        dismissButton = { TextButton(onClick = { askReminder = false }) { Text("Cancel") } })
     FeaturePage("Shared expense", { if (!busy) onBack() }) {
         item { GroupStorageNotice() }
+        if (server != null && expense.payer != "group-fund" && (expense.payer == "me" || group.owner == "me")) item {
+            TextButton(onClick = { askReminder = true }, enabled = !sending) { Text("Send debt reminders") }
+            reminder?.let { Text(it) }
+        }
         item { LiquidCard {
             CategoryBadge(expense.category)
             Text(expense.title, style = MaterialTheme.typography.titleLarge)

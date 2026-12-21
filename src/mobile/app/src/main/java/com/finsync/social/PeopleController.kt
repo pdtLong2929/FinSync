@@ -24,7 +24,7 @@ class PeopleController(val repository: PeopleRepository) {
         mutable.value = mutable.value.copy(loading = true, error = null)
         try { mutable.value = PeopleUiState(data = repository.load(), loading = false) }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { mutable.value = mutable.value.copy(loading = false, loadFailed = true, error = "Couldn't read friends and invitations. Try again. Your saved drafts are protected.") }
+        catch (_: Exception) { mutable.value = mutable.value.copy(loading = false, loadFailed = true, error = "Couldn't read friends and invitations. Try again.") }
     }
     suspend fun submit(command: PeopleCommand): String? {
         if (!mutex.tryLock()) return "Another request is being saved. Please wait."
@@ -38,8 +38,9 @@ class PeopleController(val repository: PeopleRepository) {
                 null
             } catch (cancelled: CancellationException) { mutable.value = state.value.copy(busy = false); throw cancelled }
               catch (invalid: IllegalArgumentException) { invalid.message.orEmpty().ifBlank { "Check your details." }.also { mutable.value = state.value.copy(busy = false, error = it) } }
-              catch (_: Exception) { "Couldn't save this request. Your previous data is unchanged. Try again.".also { mutable.value = state.value.copy(busy = false, error = it) } }
+              catch (_: Exception) { "Couldn't confirm this request. Refresh before retrying.".also { mutable.value = state.value.copy(busy = false, error = it) } }
         } finally { mutex.unlock() }
     }
 }
+val LocalDevicePeople = staticCompositionLocalOf<PeopleController?> { null }
 val LocalPeopleController = staticCompositionLocalOf<PeopleController?> { null }

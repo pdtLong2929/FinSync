@@ -37,13 +37,20 @@ class MainActivity : ComponentActivity() {
             }
             FinSyncTheme {
                 key(workspace) {
-                val people = remember { PeopleController(DevicePeopleRepository(applicationContext, workspace, account.user?.email.orEmpty())) }
-                LaunchedEffect(people) { people.reload() }
                 val serverGroups = remember(account.authenticated, auth.repository) {
                     (auth.repository as? com.finsync.auth.HttpAuthRepository)?.takeIf { account.authenticated }
                         ?.let { com.finsync.groups.ServerGroups(it) }
                 }
-                CompositionLocalProvider(LocalPeopleController provides people,
+                val localPeople = remember { PeopleController(DevicePeopleRepository(applicationContext, workspace, account.user?.email.orEmpty())) }
+                val people = remember(personalAccount, serverGroups) {
+                    val email = account.user?.email.orEmpty()
+                    if (personalAccount != null && serverGroups != null)
+                        PeopleController(ServerPeopleRepository(personalAccount, email) { serverGroups.refresh() })
+                    else localPeople
+                }
+                LaunchedEffect(localPeople) { localPeople.reload() }
+                LaunchedEffect(people) { if (people !== localPeople) people.reload() }
+                CompositionLocalProvider(LocalPeopleController provides people, LocalDevicePeople provides localPeople,
                     com.finsync.groups.LocalServerGroups provides serverGroups,
                     com.finsync.ui.wallets.LocalPersonalAccount provides personalAccount,
                     com.finsync.ui.reports.LocalAiAccount provides personalAccount) {

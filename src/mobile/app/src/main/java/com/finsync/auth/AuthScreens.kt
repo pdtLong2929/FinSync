@@ -129,6 +129,10 @@ private fun AuthLanding(state: AuthUiState, controller: AuthController) {
             AuthPage.Account -> "You're signed in."
             else -> "Everyday spending, shared plans and a little room for the future."
         }, showcase = page == AuthPage.Welcome, compact = page != AuthPage.Welcome || LocalDensity.current.fontScale > LiquidTokens.largeFont) }
+        if (page == AuthPage.ResetFeedback) {
+            val account = controller.accountRepository as? HttpAuthRepository
+            if (account != null) item { PasswordForm(account, reset = true) }
+        }
         if (page == AuthPage.Explore) item { FinanceCard {
             Text("Sample workspace", style = MaterialTheme.typography.titleMedium)
             Text("Balances and people are examples. Changes stay in this session and reset when the app closes. No bank account is connected and no money is moved.")
@@ -198,12 +202,11 @@ private fun AuthForm(state: AuthUiState, controller: AuthController) {
         if (!state.busy) { email = email.trim(); controller.submit(email, password, confirmation, displayName) }
     }
     val submit = {
-        if (recovery) controller.submit(email.trim(), password, confirmation, displayName)
-        else backendAccess.submit()
+        backendAccess.submit()
     }
     val action: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(Space.small)) {
-            if (backendAccess.denied && !recovery) {
+            if (backendAccess.denied) {
                 ErrorText("Allow Nearby devices / local network access to connect to the demo backend on your computer. Then try again.")
                 TextButton(onClick = backendAccess.openSettings) { Text("Open app permissions") }
             }
@@ -277,9 +280,10 @@ private fun AuthForm(state: AuthUiState, controller: AuthController) {
             if (!keyboardOpen) action()
         } }
         if (recovery) item { FinanceCard {
-            Text("Email recovery is coming", style = MaterialTheme.typography.titleMedium)
-            Text("You can enter your email here, but recovery emails are not sent yet.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Request a single-use reset token by email.")
+            TextButton(onClick = { navigate(AuthPage.ResetFeedback) }, enabled = !state.busy) {
+                Text("I already have a token")
+            }
         } }
         item { TextButton(onClick = { navigate(if (registration || recovery) AuthPage.Login else AuthPage.Register) }, enabled = !state.busy,
             modifier = Modifier.fillMaxWidth()) { Text(if (registration || recovery) "Back to sign in" else "New here? Sign up") } }

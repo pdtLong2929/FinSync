@@ -1,5 +1,54 @@
 # FinSync Android Frontend
 
+## PA5 Mobile and Spring Boot on final-production
+
+Run `docker compose up -d --build` from the repository root. Spring Boot applies
+Flyway V11 automatically. Check `http://127.0.0.1:8080/actuator/health` before
+signing in. Open `src/mobile` in Android Studio, use a full JDK 25 with jlink and
+SDK 37, and run the debug build. The emulator uses `http://10.0.2.2:8080`.
+Allow local network access when Android requests it. For USB testing use
+`adb reverse tcp:8080 tcp:8080` and build with
+`-Pfinsync.authBaseUrl=http://127.0.0.1:8080`. Supply an HTTPS base URL for release.
+The client adds `/api/v1` itself.
+
+Use a signed-in account for server data. Sample workspaces and the debug-only
+device ledger remain separate. Photos, birthdays and bios stay on the device.
+The online group ledger preserves recorded expenses and settlements.
+
+- Profile includes notifications, reference currency conversion, password change
+  and session management. Set the SMTP variables from the root `.env.example`
+  for email recovery. Without SMTP the backend issues no outgoing email.
+- Use Friends & invitations to request a connection with another registered email.
+  Group owners can invite an account from Members. Recipients refresh Invitations
+  to respond in the app within 24 hours. The existing single-use token flow remains
+  available. Group expense reminders appear under the recipient's Notifications.
+- The AI advisor requests a budget month and reviews the preceding month. Leave
+  AI_SERVICE_URL empty for BASIC analysis. The external AI service is separate.
+
+### Authenticated people endpoints
+
+| Method | Path | Behaviour |
+| --- | --- | --- |
+| GET | `/api/v1/people` | Current user's pending requests and accepted friendships |
+| POST | `/api/v1/people` | Send a friend request with `email`. Add `groupId` to invite a member as group owner |
+| POST | `/api/v1/people/{id}/accept` | Recipient accepts the request |
+| DELETE | `/api/v1/people/{id}` | Cancel, decline or remove a friendship without removing group membership |
+
+### Local integration test
+
+Run only with a disposable Spring Boot database and Redis instance. The live
+test creates two accounts, wallets, financial entries and a group. It also sends
+in-app notifications. From `src/mobile` run
+`FINSYNC_TEST_PORT=8080 bash gradlew :app:testDebugUnitTest --rerun-tasks`.
+Without this variable the live case is skipped. The JVM test uses loopback,
+independently of the emulator API address.
+
+## Historical PA4 notes
+
+The following notes describe earlier snapshots. The PA5 section above takes
+precedence for account recovery, finance data and friends.
+
+
 **2026-11-25 PA4 live integration:** signed-in Groups now offers **Server groups**
 and **On this device** separately. Groups, guest members, four expense split modes,
 balances, payment records and invitation-token joins use the new PA4 backend.

@@ -52,7 +52,7 @@ import kotlinx.coroutines.CancellationException
         if (group.owner != "me") item { Text("Only the group owner can invite members.") }
         else if (!state.loading && !state.loadFailed) {
             item { FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.small)) {
-                listOf("Email", "Friends", "Code").forEach { label -> FilterChip(selected = method == label, onClick = { method = label; error = null; feedback = null }, label = { Text(label) }) }
+                listOf("Email", "Friends", "Code").filter { it != "Code" || !controller.repository.connected }.forEach { label -> FilterChip(selected = method == label, onClick = { method = label; error = null; feedback = null }, label = { Text(label) }) }
             } }
             when (method) {
                 "Code" -> item { FinanceCard {
