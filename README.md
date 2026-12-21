@@ -212,10 +212,19 @@ docker compose up --build -d --wait --wait-timeout 240
 docker compose ps -a
 ```
 
-Compose tự build BE, tạo PostgreSQL/Redis và sinh secret ngẫu nhiên trong volume;
-không cần cài Java/Maven hay tạo `.env`. Dữ liệu/secret giữ nguyên khi chạy lại.
-Kiểm tra `http://localhost:8080/actuator/health` trả `{"status":"UP"}`.
-Chưa có Swagger UI; xem [API tài khoản](docs/management/demo-handoff/ACCOUNT_API.md).
+Compose chạy PostgreSQL, Redis, Spring Boot, FastAPI và Admin Web. Dữ liệu và
+khóa nội bộ được giữ trong volume. Android chạy riêng từ `src/mobile`.
+
+- **Admin Web** — [http://127.0.0.1:5173](http://127.0.0.1:5173). Nginx chuyển tiếp
+  `/api/` tới backend. Tắt Vite nếu đang dùng cổng 5173.
+- **Backend** — [kiểm tra sức khỏe](http://127.0.0.1:8080/actuator/health).
+- **AI Service** — [kiểm tra sức khỏe](http://127.0.0.1:8001/health).
+
+Để tạo tài khoản quản trị, đặt `FINSYNC_BOOTSTRAP_ADMIN_EMAIL` và
+`FINSYNC_BOOTSTRAP_ADMIN_PASSWORD` trong file `.env` ở thư mục gốc theo
+`.env.example`, sau đó chạy lại lệnh Compose ở trên. Dùng email mới và mật khẩu
+riêng từ 8 đến 128 ký tự. Backend giữ nguyên tài khoản đã tồn tại.
+Không commit `.env`. Nếu chưa có khóa Gemini, ứng dụng vẫn hỗ trợ phân tích BASIC.
 
 Đọc [hướng dẫn Docker tiếng Việt](docs/management/demo-handoff/DOCKER_DEMO.md)
 để đổi cổng, truy cập LAN, dừng/chạy lại và lưu ý khi dùng database cũ.

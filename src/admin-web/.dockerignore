@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!vite.config.ts
+!playwright.config.ts
+!nginx.conf
+!src/
+!src/**
+!tests/
+!tests/**
+.env*
+**/.env*

@@ -1,4 +1,4 @@
-# Chạy Backend demo bằng Docker Compose
+# Chạy FinSync bằng Docker Compose
 > *Thực hiện: Nhật (AI hỗ trợ) | Người dùng: Hòa, Đạt, Khiêm | Rà soát: Chờ nhóm xác nhận*
 
 ## 1. Chạy bằng một lệnh
@@ -18,6 +18,10 @@ Compose tự thực hiện:
 2. PostgreSQL khởi tạo database `FinSync`; Redis khởi động với lưu trữ AOF.
 3. Docker build Backend bằng Java 21/Maven; Flyway tạo schema; Hibernate kiểm tra mapping.
 4. Backend chạy bằng user không phải root; healthcheck kiểm tra trạng thái ứng dụng, PostgreSQL và Redis.
+5. FastAPI chạy tại http://127.0.0.1:8001/health. Khi thiếu khóa Gemini, backend có thể trả phân tích BASIC.
+6. Sau khi backend sẵn sàng, Nginx phục vụ Admin Web tại http://127.0.0.1:5173 và chuyển tiếp API đến `backend:8080`. Đóng Vite nếu đang dùng cổng này.
+
+Để tạo quản trị viên, mở file `.env` ở thư mục gốc và đặt `FINSYNC_BOOTSTRAP_ADMIN_EMAIL` cùng `FINSYNC_BOOTSTRAP_ADMIN_PASSWORD` theo [.env.example](../../../.env.example). Dùng email chưa đăng ký, mật khẩu riêng 8–128 ký tự. Chạy lại lệnh trên. Backend không nâng quyền hoặc đổi mật khẩu cho email đã tồn tại.
 
 `init-secrets` hiện trạng thái `Exited (0)` là bình thường vì đây là tác vụ khởi tạo một lần. Các dịch vụ còn lại cần ở trạng thái healthy.
 

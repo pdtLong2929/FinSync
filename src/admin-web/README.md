@@ -5,6 +5,22 @@ filters and pagination, session-revoking account lock, unlock, default category
 create/edit/archive/restore, VND/USD exchange rates with history, and operational
 statistics.
 
+## Docker Compose
+
+From the repository root, set `FINSYNC_BOOTSTRAP_ADMIN_EMAIL` and
+`FINSYNC_BOOTSTRAP_ADMIN_PASSWORD` in the local `.env` before starting the
+backend. Use a new email. Existing accounts keep their role and password.
+Run `docker compose up -d --build --wait`, then open http://127.0.0.1:5173.
+Nginx serves the compiled React app and proxies requests to `backend:8080`
+over the Compose network. Leave port 5173 free and stop any Vite instance first.
+Only the build stage needs Node. Credentials are supplied to the backend only.
+
+For a disposable Compose project only, set `FINSYNC_TEST_DOCKER=true` with
+the QA credentials described below. Playwright then uses the existing server
+on 127.0.0.1:5173 and skips the local Vite server. These tests change data.
+
+## Local development
+
 Use Node 22.12+ and an instance of the PA5 Spring Boot backend. Configure an
 administrator using the backend's `FINSYNC_BOOTSTRAP_ADMIN_EMAIL` and
 `FINSYNC_BOOTSTRAP_ADMIN_PASSWORD` environment variables before its first boot

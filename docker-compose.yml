@@ -79,7 +79,8 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_EXPIRATION_MS: 900000
-      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      # Omit the host when SMTP is unconfigured so Spring skips mail auto-configuration.
+      SPRING_MAIL_HOST:
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
@@ -103,6 +104,21 @@ services:
       timeout: 5s
       retries: 18
       start_period: 60s
+
+  admin-web:
+    build:
+      context: ./src/admin-web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/index.html"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
 
   ai-service:
     build:
