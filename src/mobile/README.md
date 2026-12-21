@@ -13,18 +13,6 @@ local-only Groups statements below describe On this device mode.
 Updated **2026-11-23**. Kotlin, Jetpack Compose, Material3 and the approved bright
 Liquid Metal design. Application ID: `com.finsync`.
 
-**Bank notification review (local, opt-in):** Overview → Bank notifications icon,
-or My profile → Bank notifications → Set up bank alerts. Acknowledge the privacy
-notice, grant Android notification access, select installed banking apps and
-enable capture; enable reminder permission separately. Supported new VND alerts
-enter a review inbox, never an automatic expense. Confirm Expense/Income, a
-balanced own-wallet Transfer, link an existing entry, or Ignore. OTPs and balance
-amounts are excluded; original notification text is not stored/uploaded. The first
-confirmed entry starts durable local wallet/transaction/category/transfer storage
-for the current workspace (including its existing sample values). Budgets/goals
-keep their previous behavior. This is not bank balance synchronization. Details,
-privacy and exact limits: [BANK_NOTIFICATION_CAPTURE.md](BANK_NOTIFICATION_CAPTURE.md).
-
 **Friends and invitations frontend:** Groups → Friends & invitations / Join with
 code; group → Members → Invite members (email, accepted friends or local code).
 Requests persist as **unsent device drafts** until a social backend is supplied.
@@ -32,7 +20,7 @@ No fictional friendships are preloaded, and saving a code does not join a group.
 Profile is available from Overview's top-right avatar, with Edit profile,
 Friends & invitations and a confirmed Log out action. See
 [People frontend handoff](PEOPLE_FRONTEND_HANDOFF.md) for behavior, integration
-boundaries and the research-only bank-transfer capture proposal.
+boundaries.
 
 **User account management now uses the demo backend and PostgreSQL/Redis:** real
 registration, login, profile read/update, refresh and server logout. Financial

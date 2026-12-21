@@ -10,6 +10,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.finsync.ui.theme.LiquidTokens
 import com.finsync.ui.theme.LocalFinanceColors
@@ -100,8 +102,14 @@ fun GroupExpenseForm(group: ExpenseGroup, onBack: () -> Unit, existing: GroupExp
         } else {
             item { Text("${title.ifBlank { "Untitled expense" }} · ${formatVnd(parseVnd(amount) ?: 0)}") }
             item { Text("Paid by ${group.memberName(payer)} · ${selected.size} participants", style = MaterialTheme.typography.titleMedium) }
-            if (!lockedSplit) item { LiquidMetalSelector(SplitMode.entries.map { it.name }, mode, { mode = it }) }
-            item { Text(if (lockedSplit) "Recorded allocation" else "Choose participants · payer stays included") }
+            if (!lockedSplit) item {
+                Column {
+                    SectionHeading("Split method")
+                    LiquidMetalSelector(SplitMode.entries.map { it.name }, mode, { mode = it })
+                }
+            }
+            item { Text(if (lockedSplit) "Recorded allocation" else "Choose participants · payer stays included",
+                Modifier.semantics { heading() }) }
             if (existing != null) item { Text("Changes recalculate group balances. Existing payment records are retained.", style = MaterialTheme.typography.bodySmall) }
             progress?.let { preview ->
                 item {

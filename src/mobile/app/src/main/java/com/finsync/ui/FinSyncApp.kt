@@ -50,6 +50,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,7 +100,6 @@ import com.finsync.ui.components.liquidAtmosphere
 import com.finsync.ui.components.liquidLens
 import com.finsync.ui.groups.GroupFlow
 import com.finsync.ui.reports.ReportFlow
-import com.finsync.bank.*
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 
@@ -112,23 +112,14 @@ private enum class Destination(@param:StringRes val label: Int, @param:DrawableR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finance: FinanceViewModel = remember { FinanceViewModel() }, onAccount: (() -> Unit)? = null, bankOpenRequest: Int = 0, bankCandidateId: String? = null) {
-    val bank = LocalBankController.current
-    val bankState = bank?.state?.collectAsState()?.value
+fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finance: FinanceViewModel = remember { FinanceViewModel() }, onAccount: (() -> Unit)? = null) {
     val accountProfile = com.finsync.auth.LocalAccountProfile.current
     val financeState by finance.uiState.collectAsStateWithLifecycle()
     val serverGroups = com.finsync.groups.LocalServerGroups.current
     val serverSnapshot = serverGroups?.state?.collectAsState()?.value
     var deviceGroups by rememberSaveable(serverGroups != null) { mutableStateOf(false) }
-    val activeGroups = if (serverGroups != null && !deviceGroups) serverSnapshot?.ledger?.groups.orEmpty() else financeState.groups
+    val activeGroups = if (serverGroups != null && (!deviceGroups || !com.finsync.BuildConfig.DEBUG)) serverSnapshot?.ledger?.groups.orEmpty() else financeState.groups
     var route by rememberSaveable { mutableStateOf("") }
-    var consumedBankRequest by rememberSaveable { mutableStateOf(0) }
-    var pendingBankCandidate by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(bankOpenRequest) {
-        if (bankOpenRequest > 0 && bank != null && bankOpenRequest != consumedBankRequest) {
-            consumedBankRequest = bankOpenRequest; pendingBankCandidate = bankCandidateId
-        }
-    }
     var transactionOrigin by rememberSaveable { mutableStateOf("") }
     var destinationName by rememberSaveable { mutableStateOf(Destination.Overview.name) }
     val destination = Destination.valueOf(destinationName)
@@ -164,11 +155,33 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val savedScreens = rememberSaveableStateHolder()
+    val personalAccount = com.finsync.ui.wallets.LocalPersonalAccount.current
+    val serverPersonal = remember(personalAccount, personalAccount?.sessions?.get()?.familyId) {
+        personalAccount?.takeIf { it.sessions.get() != null }?.let { com.finsync.ui.wallets.ServerPersonal(it) }
+    }
+    var liveLedger by remember(serverPersonal) { mutableStateOf<ServerPersonalSnapshot?>(null) }
+    var liveError by remember(serverPersonal) { mutableStateOf(false) }
+    var liveRetry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(serverPersonal, route, destination, liveRetry) {
+        if (serverPersonal != null && (destination == Destination.Overview || destination == Destination.Reports) &&
+            !route.startsWith("server-personal") && !route.startsWith("server-reports") && route != "ai-advisor") {
+            liveError = false
+            try {
+                liveLedger = serverPersonal.load()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                liveLedger = null
+                liveError = true
+            }
+        }
+    }
     val quickExpense = {
         if (destination == Destination.Groups) {
             val groups = activeGroups.filter { it.joined }
             if (groups.size == 1) route = "group/${groups.first().id}/expense" else showLedgerPicker = true
-        } else { transactionOrigin = ""; route = "transaction/new" }
+        } else if (serverPersonal != null) route = "server-personal/entry-new"
+        else { transactionOrigin = ""; route = "transaction/new" }
     }
     val notifySaved: (String) -> Unit = { message -> scope.launch {
         snackbarHost.currentSnackbarData?.dismiss()
@@ -217,10 +230,6 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
                         }
                     }, actions = {
-                        if (bank != null) IconButton(onClick = { pendingBankCandidate = null; route = "bank-inbox" },
-                            modifier = Modifier.size(LiquidTokens.minTarget).semantics { contentDescription = "Bank notifications" }) {
-                            Icon(painterResource(R.drawable.ic_wallet), null)
-                        }
                         if (onAccount != null) IconButton(onClick = onAccount,
                             modifier = Modifier.size(LiquidTokens.minTarget).semantics { contentDescription = "Account" }) {
                             com.finsync.auth.UserAvatar(accountProfile?.displayName, accountProfile?.avatarPath,
@@ -246,8 +255,7 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
                     val contentModifier = Modifier.widthIn(max = LayoutTokens.maxContentWidth).fillMaxWidth()
                     val screen: @Composable () -> Unit = {
-                    if (route == "bank-inbox" && bank != null) BankCaptureScreen(bank) { navigateTo("") }
-                    else if (route == "transactions" || route.startsWith("transaction/")) key(route) {
+                    if (serverPersonal == null && (route == "transactions" || route.startsWith("transaction/"))) key(route) {
                         val entry = financeState.entries.find { it.id == route.substringAfterLast('/') }
                         when {
                             route == "transaction/new" || route.startsWith("transaction/edit/") -> TransactionFormScreen(financeState, entry,
@@ -272,11 +280,19 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                             else -> TransactionHistoryScreen(financeState, amountsHidden, { amountsHidden = !amountsHidden }, { route = "" },
                                 { transactionOrigin = "transactions"; route = "transaction/$it" }, { transactionOrigin = "transactions"; route = "transaction/new" })
                         }
+                    } else if (serverPersonal != null && (route.startsWith("server-personal") || destination == Destination.Wallets)) {
+                        com.finsync.ui.wallets.ServerPersonalFlow(serverPersonal, amountsHidden,
+                            { amountsHidden = !amountsHidden }, { navigateTo("") },
+                            onTransfer = { navigateTo("server-personal/transfer-new") },
+                            onTransferHistory = { navigateTo("server-personal/transfer-history") },
+                            initialRoute = route.substringAfter("server-personal/", "wallets"))
                     } else if (destination == Destination.Wallets) key(route) {
                         val id = route.substringAfterLast('/')
                         val wallet = financeState.wallets.find { it.id == id }
                         when {
-                            route == "transfer/new" -> TransferScreen(financeState, { navigateTo("") }, { navigateTo("transfer/history") }, finance::transferWallets)
+                            route == "transfer/new" -> TransferScreen(financeState, { navigateTo("") }, { navigateTo("transfer/history") }) { request, source, target, amount, note, _ ->
+                                finance.transferWallets(request, source, target, amount, note)?.let { TransferFailure(it) }
+                            }
                             route == "transfer/history" -> TransferHistoryScreen(financeState, amountsHidden, { navigateTo("") })
                             route == "wallet/new" || route.startsWith("wallet/edit/") -> WalletFormScreen(wallet, { navigateTo(if (wallet == null) "" else "wallet/${wallet.id}") }) { name, type, opening ->
                                 val error = finance.saveWallet(wallet?.id, name, type, opening)
@@ -286,13 +302,20 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                             route.startsWith("wallet/history/") && wallet != null -> WalletHistoryScreen(wallet, financeState.entries, amountsHidden, { navigateTo("wallet/${wallet.id}") }, { transactionOrigin = route; navigateTo("transaction/$it") })
                             wallet != null -> WalletDetailsScreen(wallet, financeState.entries, amountsHidden, { amountsHidden = !amountsHidden },
                                 { navigateTo("") }, { navigateTo("wallet/edit/${wallet.id}") }, { navigateTo("wallet/history/${wallet.id}") }, { finance.archiveWallet(wallet.id) })
-                            else -> WalletListScreen(financeState, amountsHidden, { amountsHidden = !amountsHidden }, { navigateTo("wallet/$it") }, { navigateTo("wallet/new") }, onHistory = { navigateTo("transactions") }, onTransfer = { navigateTo("transfer/new") }, onTransferHistory = { navigateTo("transfer/history") })
+                            else -> Column(Modifier.fillMaxSize()) {
+                                if (serverPersonal != null) TextButton(onClick = { navigateTo("server-personal") }) {
+                                    Text("Server wallets and transactions")
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    WalletListScreen(financeState, amountsHidden, { amountsHidden = !amountsHidden }, { navigateTo("wallet/$it") }, { navigateTo("wallet/new") }, onHistory = { navigateTo("transactions") }, onTransfer = { navigateTo("transfer/new") }, onTransferHistory = { navigateTo("transfer/history") })
+                                }
+                            }
                         }
                     } else if (destination == Destination.Groups) Column(Modifier.fillMaxSize()) {
-                        if (serverGroups != null && route.isEmpty()) com.finsync.ui.components.ChoiceChips(
+                        if (serverGroups != null && route.isEmpty() && com.finsync.BuildConfig.DEBUG) com.finsync.ui.components.ChoiceChips(
                             listOf("Server groups", "On this device"), if (deviceGroups) "On this device" else "Server groups",
                             { deviceGroups = it == "On this device" })
-                        if (serverGroups != null && !deviceGroups) com.finsync.groups.ServerGroupFlow(serverGroups, route, navigateTo, notifySaved)
+                        if (serverGroups != null && (!deviceGroups || !com.finsync.BuildConfig.DEBUG)) com.finsync.groups.ServerGroupFlow(serverGroups, route, navigateTo, notifySaved)
                         else CompositionLocalProvider(com.finsync.groups.LocalServerGroups provides null) { GroupFlow(financeState, finance, route,
                         navigateTo, notifySaved, onUndo = { message, restore ->
                             scope.launch {
@@ -308,18 +331,33 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                             }
                         }) }
                     }
-                    else if (destination == Destination.Reports) ReportFlow(financeState, finance, route,
-                        navigateTo, notifySaved, onTransaction = { transactionOrigin = route; navigateTo("transaction/$it") })
+                    else if (serverPersonal != null && destination == Destination.Reports &&
+                        route in listOf("budgets", "goals", "server-reports", "export")) {
+                        com.finsync.ui.reports.ServerReportEntry(if (route == "server-reports") "home" else route) { navigateTo("") }
+                    }
+                    else if (serverPersonal != null && (destination == Destination.Reports || destination == Destination.Overview) &&
+                        route != "ai-advisor" && liveLedger == null) {
+                        com.finsync.ui.components.FeaturePage("Server ledger") {
+                            item {
+                                if (liveError) {
+                                    Text("Could not load your server ledger. Check your connection.")
+                                    TextButton(onClick = { liveRetry++ }) { Text("Retry") }
+                                } else androidx.compose.material3.LinearProgressIndicator()
+                            }
+                        }
+                    }
+                    else if (destination == Destination.Reports) ReportFlow(liveLedger?.state ?: financeState, finance, route,
+                        navigateTo, notifySaved, onTransaction = { if (serverPersonal != null) navigateTo("server-personal/entry/$it") else { transactionOrigin = route; navigateTo("transaction/$it") } })
                     else if (destination == Destination.Overview) DashboardScreen(
-                        state = if (dashboardState is DashboardUiState.Content) dashboardState.copy(data = financeState.toDashboardData()) else dashboardState,
+                        state = if (serverPersonal != null) DashboardUiState.Content(requireNotNull(liveLedger).state.toDashboardData(server = true)) else if (dashboardState is DashboardUiState.Content) dashboardState.copy(data = financeState.toDashboardData()) else dashboardState,
                         amountsHidden = amountsHidden,
                         onToggleAmounts = { amountsHidden = !amountsHidden },
                         onGroups = { destinationName = Destination.Groups.name },
                         onCreateTransaction = quickExpense,
                         onRetry = onRetry,
                         modifier = contentModifier,
-                        onTransaction = { transactionOrigin = ""; route = "transaction/$it" },
-                        onHistory = { route = "transactions" },
+                        onTransaction = { if (serverPersonal != null) route = "server-personal/entry/$it" else { transactionOrigin = ""; route = "transaction/$it" } },
+                        onHistory = { route = if (serverPersonal != null) "server-personal/transactions" else "transactions" },
                         onBudgets = { destinationName = Destination.Reports.name; route = "budgets" },
                     ) else PlaceholderScreen(destination, { destinationName = Destination.Overview.name }, contentModifier)
                     }
@@ -329,7 +367,8 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
                         (route.startsWith("group/") && !route.endsWith("/expense") && !route.endsWith("/members") &&
                             !route.endsWith("/edit") && !route.contains("/expense/edit/") && !route.contains("/payment/") && !route.contains("/settle/"))
                     androidx.compose.runtime.CompositionLocalProvider(
-                        com.finsync.ui.components.LocalCategories provides financeState.categories,
+                        com.finsync.ui.components.LocalCategories provides (liveLedger?.state?.categories ?: financeState.categories),
+                        com.finsync.ui.components.LocalServerLedger provides (serverPersonal != null),
                         com.finsync.ui.components.LocalAtmosphereProvided provides route.isEmpty(),
                     ) {
                         if (browsing) savedScreens.SaveableStateProvider("$destinationName/$route", screen) else screen()
@@ -338,14 +377,6 @@ fun FinSyncApp(dashboardState: DashboardUiState, onRetry: () -> Unit = {}, finan
             }
         }
     }
-    val incomingBankAlert = bankState?.data?.candidates?.find { it.id == pendingBankCandidate }
-    if (bank != null && incomingBankAlert != null) BankNotificationPrompt(incomingBankAlert, bank,
-        { pendingBankCandidate = null }, { message -> pendingBankCandidate = null; scope.launch { snackbarHost.showSnackbar(message) } })
-    if (bankState?.unsaved != null) com.finsync.ui.components.MetalDialog(
-        onDismissRequest = {}, title = { Text("Wallet changes weren't saved") },
-        text = { Text(bankState.error ?: "Your last saved ledger has been restored. Retry the changes or keep the saved version.") },
-        confirmButton = { TextButton(onClick = { scope.launch { bank.retryPersonal() } }, enabled = !bankState.busy) { Text(if (bankState.busy) "Saving…" else "Retry wallet save") } },
-        dismissButton = { TextButton(onClick = bank::discardUnsaved, enabled = !bankState.busy) { Text("Keep saved version") } })
     if (showLedgerPicker) ModalBottomSheet(onDismissRequest = { showLedgerPicker = false },containerColor=com.finsync.ui.components.LiquidSurfaceTokens.frost) {
         Text("Choose a group", Modifier.padding(Space.large), style = MaterialTheme.typography.headlineSmall)
         val groups = activeGroups.filter { it.joined }

@@ -44,9 +44,10 @@ import com.finsync.ui.wallets.EntryRow
 
 @Composable
 fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -> Unit,
-                          onSave: (String, String, EntryType, String, String, String) -> String?,
-                          onAddCategory: (String, EntryType) -> String?,
-                          onVisual: (String, CategoryIcon, CategoryColor) -> Unit = { _, _, _ -> }) {
+                          onSave: suspend (String, String, EntryType, String, String, String) -> String?,
+                          onAddCategory: ((String, EntryType) -> String?)? = null,
+                          onVisual: (String, CategoryIcon, CategoryColor) -> Unit = { _, _, _ -> },
+                          today: java.time.LocalDate = DemoFixtures.today) {
     val initialWallet = entry?.walletId ?: state.wallets.firstOrNull { it.id == state.recentWalletId && !it.archived }?.id
         ?: state.wallets.firstOrNull { !it.archived }?.id.orEmpty()
     val initialCategory = entry?.category ?: state.recentExpenseCategory
@@ -54,7 +55,7 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
     var walletId by rememberSaveable { mutableStateOf(initialWallet) }
     var type by rememberSaveable { mutableStateOf(entry?.type?.name ?: EntryType.EXPENSE.name) }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
-    var date by rememberSaveable { mutableStateOf(entry?.date?.toString() ?: DemoFixtures.today.toString()) }
+    var date by rememberSaveable { mutableStateOf(entry?.date?.toString() ?: today.toString()) }
     var note by rememberSaveable { mutableStateOf(entry?.note ?: "") }
     var selectingCategory by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -64,30 +65,32 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
     val scope = rememberCoroutineScope()
     val kind = EntryType.valueOf(type)
     val fieldErrors = if (validationRequested) transactionFieldErrors(amount,
-        state.wallets.find { it.id == walletId }, category, kind, date, DemoFixtures.today, state.categories, note)
+        state.wallets.find { it.id == walletId }, category, kind, date, today, state.categories, note)
         else TransactionFieldErrors()
     val save: () -> Unit = {
         if (!saving) {
             validationRequested = true
             val validation = transactionFieldErrors(amount, state.wallets.find { it.id == walletId },
-                category, kind, date, DemoFixtures.today, state.categories, note)
+                category, kind, date, today, state.categories, note)
             if (validation.first != null) {
                 error = null
                 scope.launch { listState.scrollToItem(validation.firstFieldIndex + 1) }
             } else {
-                // The local write is synchronous. Latch success until navigation disposes this form.
                 saving = true
-                error = onSave(amount, walletId, kind, category, date, note)
-                if (error != null) saving = false
+                scope.launch {
+                    error = onSave(amount, walletId, kind, category, date, note)
+                    if (error != null) saving = false
+                }
             }
         }
     }
     val dirty = amount != (entry?.amount?.toString() ?: "") || walletId != initialWallet ||
         type != (entry?.type?.name ?: EntryType.EXPENSE.name) || category != initialCategory ||
-        date != (entry?.date?.toString() ?: DemoFixtures.today.toString()) || note != (entry?.note ?: "")
+        date != (entry?.date?.toString() ?: today.toString()) || note != (entry?.note ?: "")
     if (selectingCategory) {
         CategorySelectionScreen(state.categories.filter { it.type == kind }, { selectingCategory = false },
-            { category = it; selectingCategory = false; error = null }, { onAddCategory(it, kind) }, onVisual,
+            { category = it; selectingCategory = false; error = null },
+            onAddCategory?.let { add -> { name -> add(name, kind) } }, onVisual,
             selectedCategory = category)
         return
     }
@@ -104,7 +107,9 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
     }) {
         item { TransactionTypeToggle(kind) { selected ->
             type = selected.name
-            category = if (selected == EntryType.EXPENSE) "Food" else "Salary"
+            val default = if (selected == EntryType.EXPENSE) "Food" else "Salary"
+            category = state.categories.firstOrNull { it.type == selected && it.name == default }?.name
+                ?: state.categories.firstOrNull { it.type == selected }?.name.orEmpty()
             error = null
         } }
         item { TransactionAmountField(amount, { amount = it; error = null }, fieldErrors.amount) }
@@ -244,7 +249,7 @@ private fun WalletSelector(
 
 @Composable
 fun CategorySelectionScreen(categories: List<Category>, onBack: () -> Unit, onSelect: (String) -> Unit,
-                            onAdd: (String) -> String?, onVisual: (String, CategoryIcon, CategoryColor) -> Unit = { _, _, _ -> },
+                            onAdd: ((String) -> String?)?, onVisual: (String, CategoryIcon, CategoryColor) -> Unit = { _, _, _ -> },
                             selectedCategory: String = "") {
     var search by rememberSaveable { mutableStateOf("") }
     var icon by rememberSaveable { mutableStateOf(CategoryIcon.Other.name) }
@@ -252,10 +257,12 @@ fun CategorySelectionScreen(categories: List<Category>, onBack: () -> Unit, onSe
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var newName by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    FeaturePage("Choose category", onBack, newName.isNotBlank()) {
+    FeaturePage("Choose category", onBack, onAdd != null && newName.isNotBlank()) {
         item { ChromeTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search categories") }) }
         val filtered = categories.filter { it.name.contains(search, true) }
-        if (filtered.isEmpty()) item { Text("No matching categories. You can create one below.") }
+        if (filtered.isEmpty()) item {
+            Text(if (onAdd == null) "No matching categories. Try a different search." else "No matching categories. You can create one below.")
+        }
         if (filtered.isNotEmpty()) item {
             FlowRow(maxItemsInEachRow = if(LocalDensity.current.fontScale > LiquidTokens.largeFont) 2 else 3, horizontalArrangement = Arrangement.spacedBy(Space.small),
                 verticalArrangement = Arrangement.spacedBy(Space.small)) {
@@ -285,26 +292,28 @@ fun CategorySelectionScreen(categories: List<Category>, onBack: () -> Unit, onSe
                 }
             }
         }
-        filtered.find { it.name == selectedCategory }?.let { selected ->
-            item("style-selected-category") {
-                TextButton(onClick = { editing = selected.name; icon = selected.icon.name; color = selected.color.name }) {
-                    Text("Style ${selected.name}")
+        if (onAdd != null) {
+            filtered.find { it.name == selectedCategory }?.let { selected ->
+                item("style-selected-category") {
+                    TextButton(onClick = { editing = selected.name; icon = selected.icon.name; color = selected.color.name }) {
+                        Text("Style ${selected.name}")
+                    }
                 }
             }
-        }
-        item { ChromeTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = { Text("New category name") }) }
-        item { Text("Category style · saved for this sample session only")
-            Text(editing?.let { "Editing $it" } ?: "Style for new category")
-            OptionPicker("Icon", icon, CategoryIcon.entries.map { it.name }, { icon = it })
-            OptionPicker("Pastel color", color, CategoryColor.entries.map { it.name }, { color = it })
-            CompositionLocalProvider(LocalCategories provides listOf(Category("Preview", EntryType.EXPENSE,
-                id = "preview", icon = CategoryIcon.valueOf(icon), color = CategoryColor.valueOf(color)))) {
-                CategoryBadge("Preview", "preview")
+            item { ChromeTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = { Text("New category name") }) }
+            item { Text("Category style · saved for this sample session only")
+                Text(editing?.let { "Editing $it" } ?: "Style for new category")
+                OptionPicker("Icon", icon, CategoryIcon.entries.map { it.name }, { icon = it })
+                OptionPicker("Pastel color", color, CategoryColor.entries.map { it.name }, { color = it })
+                CompositionLocalProvider(LocalCategories provides listOf(Category("Preview", EntryType.EXPENSE,
+                    id = "preview", icon = CategoryIcon.valueOf(icon), color = CategoryColor.valueOf(color)))) {
+                    CategoryBadge("Preview", "preview")
+                }
+                editing?.let { name -> MetalOutlineButton(onClick = { onVisual(name, CategoryIcon.valueOf(icon), CategoryColor.valueOf(color)); editing = null }) { Text("Apply category style") } }
             }
-            editing?.let { name -> MetalOutlineButton(onClick = { onVisual(name, CategoryIcon.valueOf(icon), CategoryColor.valueOf(color)); editing = null }) { Text("Apply category style") } }
+            item { ErrorText(error) }
+            item { MetalButton(onClick = { error = onAdd(newName); if (error == null) { onVisual(newName.trim(), CategoryIcon.valueOf(icon), CategoryColor.valueOf(color)); onSelect(newName.trim()) } }) { Text("Create category") } }
         }
-        item { ErrorText(error) }
-        item { MetalButton(onClick = { error = onAdd(newName); if (error == null) { onVisual(newName.trim(), CategoryIcon.valueOf(icon), CategoryColor.valueOf(color)); onSelect(newName.trim()) } }) { Text("Create category") } }
     }
 }
 
