@@ -10,6 +10,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.finsync.ui.theme.LiquidTokens
 import com.finsync.ui.theme.LocalFinanceColors
@@ -43,7 +45,9 @@ fun GroupExpenseForm(group: ExpenseGroup, onBack: () -> Unit, existing: GroupExp
     var amount by rememberSaveable { mutableStateOf(existing?.amount?.toString().orEmpty()) }
     var payer by rememberSaveable { mutableStateOf(existing?.payer ?: "me") }
     var date by rememberSaveable { mutableStateOf(existing?.date?.toString() ?: today.toString()) }
-    var category by rememberSaveable { mutableStateOf(existing?.category ?: "Food") }
+    val server = com.finsync.groups.LocalServerGroups.current
+    val categoryNames = server?.state?.value?.categories?.keys?.toList() ?: listOf("Food", "Housing", "Transport", "Other")
+    var category by rememberSaveable { mutableStateOf(existing?.category ?: categoryNames.firstOrNull().orEmpty()) }
     var mode by rememberSaveable { mutableStateOf(initialMode.name) }
     var selected by rememberSaveable { mutableStateOf(initialPeople) }
     var inputs by rememberSaveable { mutableStateOf(initialInputs) }
@@ -53,7 +57,8 @@ fun GroupExpenseForm(group: ExpenseGroup, onBack: () -> Unit, existing: GroupExp
     var validationRequested by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val fields = if (validationRequested) sharedExpenseErrors(title, amount, date, today) else SharedExpenseErrors()
-    val allocation = runCatching { splitExpense(parseVnd(amount) ?: 0, payer, selected, SplitMode.valueOf(mode), inputs) }
+    val allocation = runCatching { if (server != null) com.finsync.groups.serverSplit(parseVnd(amount) ?: 0, payer, selected, SplitMode.valueOf(mode), inputs)
+        else splitExpense(parseVnd(amount) ?: 0, payer, selected, SplitMode.valueOf(mode), inputs) }
     val progress = parseVnd(amount)?.let { total ->
         runCatching { splitProgress(total, payer, selected, SplitMode.valueOf(mode), inputs) }.getOrNull()
     }
@@ -93,12 +98,18 @@ fun GroupExpenseForm(group: ExpenseGroup, onBack: () -> Unit, existing: GroupExp
                 item { OptionPicker("Paid by", group.memberName(payer), members.map { it.name }, { name -> payer = members.first { it.name == name }.id; selected = (selected + payer).distinct() }) }
             }
             item { DateField(date, { date = it; error = null }, errorMessage = fields.date) }
-            item { CategoryBadge(category); OptionPicker("Category", category, listOf("Food", "Housing", "Transport", "Other"), { category = it }) }
+            item { CategoryBadge(category); OptionPicker("Category", category, categoryNames, { category = it }) }
         } else {
             item { Text("${title.ifBlank { "Untitled expense" }} · ${formatVnd(parseVnd(amount) ?: 0)}") }
             item { Text("Paid by ${group.memberName(payer)} · ${selected.size} participants", style = MaterialTheme.typography.titleMedium) }
-            if (!lockedSplit) item { LiquidMetalSelector(SplitMode.entries.map { it.name }, mode, { mode = it }) }
-            item { Text(if (lockedSplit) "Recorded allocation" else "Choose participants · payer stays included") }
+            if (!lockedSplit) item {
+                Column {
+                    SectionHeading("Split method")
+                    LiquidMetalSelector(SplitMode.entries.map { it.name }, mode, { mode = it })
+                }
+            }
+            item { Text(if (lockedSplit) "Recorded allocation" else "Choose participants · payer stays included",
+                Modifier.semantics { heading() }) }
             if (existing != null) item { Text("Changes recalculate group balances. Existing payment records are retained.", style = MaterialTheme.typography.bodySmall) }
             progress?.let { preview ->
                 item {
@@ -107,7 +118,7 @@ fun GroupExpenseForm(group: ExpenseGroup, onBack: () -> Unit, existing: GroupExp
                             Text("Allocated preview: ${formatVnd(preview.allocated)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                             TextButton(onClick = { roundingDetails = !roundingDetails }) { Text(if(roundingDetails) "Hide rounding" else "Rounding") }
                         }
-                        if (roundingDetails) Text(preview.detail, style = MaterialTheme.typography.labelSmall)
+                        if (roundingDetails) Text(if (server != null) "Server rounding · largest fractional remainder first; ties follow participant order." else preview.detail, style = MaterialTheme.typography.labelSmall)
                         Text(when {
                             preview.difference > 0 -> "Difference: ${formatVnd(preview.difference)} left to allocate"
                             preview.difference < 0 -> "Over allocated by ${formatVnd(-preview.difference)}"

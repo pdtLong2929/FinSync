@@ -24,7 +24,8 @@ internal fun SharedExpenseDetailsScreen(group: ExpenseGroup, expense: GroupExpen
     onBack: () -> Unit, onEdit: () -> Unit, onBalances: () -> Unit, onRemove: () -> Unit,
     busy: Boolean, error: String?) {
     var confirm by rememberSaveable { mutableStateOf(false) }
-    val editable = canEditExpense(group, expense)
+    val server = com.finsync.groups.LocalServerGroups.current
+    val editable = server == null && canEditExpense(group, expense)
     FeaturePage("Shared expense", { if (!busy) onBack() }) {
         item { GroupStorageNotice() }
         item { LiquidCard {
@@ -34,6 +35,7 @@ internal fun SharedExpenseDetailsScreen(group: ExpenseGroup, expense: GroupExpen
             Text("Paid by ${group.memberName(expense.payer)} · ${expense.date}")
             Text("${expense.category} · ${expense.splitMode?.name ?: "Recorded amounts"}", style = MaterialTheme.typography.bodySmall)
         } }
+        if (server != null) item { Text("Server record · Corrections are not supported by the current API.", style = MaterialTheme.typography.bodySmall) }
         item { Text("Original split", style = MaterialTheme.typography.titleMedium) }
         items(expense.shares.entries.toList(), key = { it.key }) { (id, amount) ->
             LedgerRow(group.memberName(id), if (id == expense.payer) "Payer's own share" else "Participant share", formatVnd(amount))

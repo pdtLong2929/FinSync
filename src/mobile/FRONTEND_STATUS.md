@@ -2,99 +2,56 @@
 
 > *Performed by: Nguyễn Phú Đạt (24120038) | Reviewed by: Pending team review | Edited by: Pending confirmation*
 
-Updated: 2026-11-23. Working branch: `task/demo_user_management`. PA4 group
-frontend changes are local and await team review.
+Updated: 2026-11-25. Working branch: `codex/pa4-server-integration`. PA4 server
+integration changes are local and await team review. Earlier frontend snapshot
+was published to feature/mobile-ui on 2026-11-24.
 
-## Compact bank transaction prompt — 2026-11-24
+Publication target selected by the user on 2026-11-25:
+`feat/pa4-group-expense-debt` (combined backend and Android integration).
 
-User requested a simple notification tap → wallet/purpose → Save flow. Added
-`bank/BankQuickSheet.kt` and shared `BankNotificationPrompt.kt`; source notification
-requests the new HIGH bank-review-popups channel, preserving a blocked legacy
-channel. Tapping passes a validated opaque event ID through MainActivity and opens
-the corresponding compact sheet over the current tab/Profile rather than routing
-to Inbox. Request tokens are consumed; manual Inbox visits do not reopen old
-prompts. Drafts under the overlay remain mounted, including profile editing.
+## PA4 authenticated Groups/debts integration — 2026-11-25
 
-Common path has prefilled/editable amount, mandatory wallet, purpose shortcuts and
-one explicit Save confirmation; Later keeps pending without money movement.
-Unknown direction requires a choice. More options retains quick field values and
-exposes prior date/note/transfer/link/ignore flows. Atomic storage, deduplication,
-calculations, privacy, permissions and navigation behavior are preserved.
+Fetched `origin/feat/pa4-group-expense-debt` (`6330674`, team commit 09:15 +07).
+Fast-forwarded the project on local `codex/pa4-server-integration`, preserving all
+frontend work. Backend source is unchanged from that commit. New native
+`groups/ServerGroups`, `ServerGroupFlow`, `ServerSplit` connect authenticated group
+creation/edit, guest membership, expense pagination/four splits, server balances,
+debts, payment records and actual invitation-token create/accept. Existing HTTP
+account transport/refresh is reused; group UUIDs map the caller to `me`. Native
+screens use server-authoritative balances/debt plans, never local approximations.
+Group fund-backed records are readable; creating fund entries is outside this
+adapter. Server expense/payment corrections are read-only because endpoints are
+absent. Friends/email delivery stays disconnected; guest rename/restore, token
+revocation/claim UI, leave/archive/ownership UI are not connected here.
 
-Files updated: MainActivity, FinSyncApp, AuthScreens, BankCaptureScreen,
-BankReviewScreen, BankNotificationListener and BankCaptureUiTest; two new native
-sheet/prompt files above. Full debug/testAPK/JVM95/lint passed1m41s
-(`output/bank-quick-build.log`); lint0errors/37warnings/3hints. UI8/8 passed43.896s
-(`bank-quick-ui.log`), including real system listener/private HIGH reminder.
-Final UI overlay/adaptive changes: APK/testAPK passed26s (`bank-prompt-final-build.log`),
-affected UI3/3 passed27.64s (`bank-prompt-final-ui.log`); actual Android font150%
-UI1/1 passed7.205s (`bank-prompt-system-font-ui.log`). No unit/lint repeat for these
-last UI-only changes. Final screenshots inspected, APK installed/reopened Pixel7.
-Font restored1.0 and temporary notification/listener access restored false.
-No backend/financial-data change, commit or push. Native image evidence uses
-isolated fixtures: `output/bank-quick-overview-popup.png`, `bank-quick-popup-large.png`.
+Signed-in Groups offers Server groups / On this device. Device ledgers, earlier
+financial data/calculations, personal wallets and local Undo remain separate and
+unchanged. No automatic upload, offline mutation queue or merge. VND only.
+See PA4_BACKEND_INTEGRATION.md for endpoint coverage, local runtime and limits.
 
-## Android bank notification review — 2026-11-24
+Backend package/tests21/21 PASS28.285s on separate PostgreSQL database
+finsync_pa4_20261125, Redis logical DB1; migrationsV1–V3 verified successful.
+Docker's engine pipe was unavailable after startup attempt, so this run uses the
+existing local PostgreSQL/Redis plus unchanged team Java JAR at localhost8080.
+No Docker verification is claimed. Prior user-demo DB is preserved.
 
-Implemented opt-in local Android notification capture with exact selected-package
-allowlist, prominent consent, Android notification-access and separate reminder
-permission UI. The system-bound listener ignores OTP/security, balance-only,
-unapproved/own apps, stale/summary/ongoing notifications. It does not scan previous
-active notifications, launch background forms, read SMS, use Accessibility, call a
-bank API or upload data. Original notification text/account/reference/OTP strings
-are not stored or logged. Reminders omit money values and use immutable explicit
-Activity PendingIntents. Default capture and permissions remain ungranted/off.
+Android debug/test APK/JVM/lint PASS1m59s (pa4-server-final-build.log), JVM98/98,
+lint0errors38warnings3hints. Broad Pixel7 suite15:14passed; one existing live auth
+profile test hit a stale lazy input node during IME focus. API-test input helper
+now sets text through native semantics; real IME tests are unchanged. Also removed
+the local entry cap from reading valid larger server amounts. Final APK/testAPK/
+JVM rebuild PASS28s (pa4-server-verified-build.log); focused device follow-up in
+output/pa4-server-verified-ui.log: **3/3 PASS59.488s**, including the formerly
+failing auth/profile journey, both live server-group cases and larger valid
+server amounts. All15 distinct scenarios have passing evidence across broad and
+targeted runs; this is not a claim of one final clean15/15 run. Final JVM98/98.
+Earlier lint was not repeated after the one-line server read-limit fix/test-only
+input stabilization. Final APK installed on Pixel7 API36.
 
-The Inbox supports amount/direction correction, explicit wallet/category/date,
-Expense/Income, own-wallet Transfer, linking an existing entry and Ignore/restore.
-Separate confirmation is required. Metadata and the personal ledger are saved in
-one private account-scoped AtomicFile before publishing a recorded amount. Native
-wallet/transaction/category/transfer edits then persist, including delete/Undo;
-write failure restores the saved ledger and offers retry. Existing sample values
-are preserved and disclosed, not treated as live bank balances. Group ledgers are
-unchanged; budgets/goals retain their earlier in-memory behavior.
-
-Source files: new `bank/BankModels.kt`, `BankNotificationParser.kt`, `BankJson.kt`,
-`BankStore.kt`, `BankCaptureSettings.kt`, `BankController.kt`,
-`BankNotificationListener.kt`, `BankCaptureScreen.kt`, `BankReviewScreen.kt`.
-Updated Manifest/MainActivity, FinanceViewModel, FinSyncApp, AuthScreens and
-ProfileScreens. Tests: `BankCaptureTest.kt`, `BankCaptureUiTest.kt`, and a test-APK-
-only Java Activity/manifest that posts actual Android synthetic notifications.
-Guide: [BANK_NOTIFICATION_CAPTURE.md](BANK_NOTIFICATION_CAPTURE.md).
-
-Verification: debug/test APK builds passed. JVM95/95 passed in
-`output/bank-consent-final-build.log` (29s); the full build/JVM/lint run passed2m2s
-in `bank-device-build.log`, lint0errors/36warnings/2hints (five additional findings
-concern direct SharedPreferences/Uri APIs, not security or correctness errors).
-Broad UI11 run passed10 and exposed the QA notification-source test failure.
-Runtime permission revocation originally killed the runner during cleanup; it is
-now performed by the host AFTER instrumentation. Main startup was synchronized,
-and fixture text is transported as base64 because UiAutomation tokenizes commands
-and otherwise truncates whitespace. No production parser was loosened to pass.
-Real Android listener/reminder test passed1/1 in9.285s:
-`output/bank-qa-source-ui.log`. All11 distinct UI scenarios passed across broad and
-targeted runs, not one final clean11/11 suite. Includes actual listener filtering,
-private reminder, duplicate/OTP handling, durable records/native edit-delete-Undo,
-account/codec corruption,320dp150% review/setup and group/history/profile regressions.
-
-Final visual review found stale validation after wallet/category selection; it was
-cleared on field correction. Handled history labels the original amount Detected
-to distinguish it from an edited ledger value. Final APK build passed32s
-(`bank-review-final-build.log`); the affected durable record/edit-delete-Undo UI
-case passed1/1 in21.26s (`bank-review-final-ui.log`). Earlier JVM/lint/broad UI were
-not rerun for these text/feedback edits. Final native PNGs were inspected and the
-APK was installed/reopened on Pixel_7_2 API36. Whitespace diff check passed.
-Restoration confirmed: FinSync listener access false, POST_NOTIFICATIONS false,
-capture disabled, workspace device, empty selected-package set. The user must
-explicitly grant/select/enable the feature. No real financial records were used.
-
-The instrumented notification source is QA only; no real bank/account/transfer
-was exercised. Bank formats/redaction/battery/force-stop can prevent detection.
-Source bank is the selected Android app; the wallet is always chosen manually,
-especially when one banking app has multiple accounts. Backend is unnecessary for
-local capture; cross-device finance sync remains a separate integration. Source
-notifications are never dismissed by FinSync. No backend/db/contract change,
-commit or push. Real native screenshots are `output/bank-*.png`, with fixture data.
+Native server screenshots captured/inspected at output/pa4-server-balances.png and
+pa4-server-payment.png. SQL evidence verifies the QA dinner100001 and payment10000
+persisted (pa4-server-sql-evidence.log). Data is isolated QA fixtures, not real bank
+payments. No new integration commit/push performed.
 
 ## Friends, invitations and account frontend — 2026-11-23
 

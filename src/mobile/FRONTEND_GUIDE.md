@@ -1,12 +1,9 @@
 # FinSync — Android Frontend Technical Guide
 
-**2026-11-23 bank capture update:** [BANK_NOTIFICATION_CAPTURE.md](BANK_NOTIFICATION_CAPTURE.md)
-documents the opt-in Android listener, VND candidate extraction, native review,
-account-scoped AtomicFile journal and durable personal-ledger observer after the
-first confirmed bank record. No bank backend/API/SMS/Accessibility integration.
-The original in-memory personal-ledger statements below apply before enrollment;
-budget/goal persistence is unchanged. Existing sample values are preserved and
-explicitly disclosed rather than treated as bank balances.
+**2026-11-25 PA4 update:** [PA4_BACKEND_INTEGRATION.md](PA4_BACKEND_INTEGRATION.md)
+documents the server-authoritative Groups/debt adapter, shared authenticated HTTP
+transport, UUID mapping, server rounding, token invitations and separate device
+ledgers. The earlier local-only Groups descriptions apply to On this device mode.
 
 Friends/group invitation UI and account entry points added 2026-11-23:
 [PEOPLE_FRONTEND_HANDOFF.md](PEOPLE_FRONTEND_HANDOFF.md). `social/` contains the

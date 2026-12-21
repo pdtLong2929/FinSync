@@ -6,6 +6,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.finsync.domain.*
 import com.finsync.ui.FinanceState
 import com.finsync.ui.components.*
@@ -16,7 +23,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun DebtScreen(group: ExpenseGroup, state: FinanceState, onBack: () -> Unit, onOpenDebt: (Debt) -> Unit, onSection: ((String) -> Unit)? = null, onPayment: ((Settlement) -> Unit)? = null, onRecord: ((Debt) -> Unit)? = null) {
-    val debts = simplifiedDebts(groupBalances(group, state.groupExpenses, state.settlements))
+    val debts = currentGroupDebts(group, state)
     var explain by rememberSaveable { mutableStateOf(false) }
     FeaturePage("Who owes whom", onBack) {
         item { GroupStorageNotice(); Text("Suggested transfers between group members") }
@@ -33,19 +40,28 @@ fun DebtScreen(group: ExpenseGroup, state: FinanceState, onBack: () -> Unit, onO
         } }
         if (debts.isEmpty()) item { FinanceCard(emphasized = true) { Text("All settled", style = MaterialTheme.typography.headlineMedium); Text("No outstanding group debts.") } }
         items(debts) { debt ->
+            val payer = group.memberName(debt.from)
+            val recipient = group.memberName(debt.to)
             FinanceCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.small), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    MemberAvatar(group.memberName(debt.from))
-                    Text("→", style = MaterialTheme.typography.titleLarge)
-                    MemberAvatar(group.memberName(debt.to))
+                    MemberAvatar(payer)
+                    Text("→", Modifier.semantics { hideFromAccessibility() }, style = MaterialTheme.typography.titleLarge)
+                    MemberAvatar(recipient)
                 }
-                Text("Outstanding · Not settled")
-                Text("${group.memberName(debt.from)} owes ${group.memberName(debt.to)}", style = MaterialTheme.typography.titleMedium)
-                Text(formatVnd(debt.amount), style = MaterialTheme.typography.headlineSmall)
+                Column(Modifier.clearAndSetSemantics {
+                    contentDescription = "$payer owes $recipient ${formatVnd(debt.amount)}. Outstanding."
+                }) {
+                    Text("Outstanding · Not settled")
+                    Text("$payer owes $recipient", style = MaterialTheme.typography.titleMedium)
+                    Text(formatVnd(debt.amount), style = MaterialTheme.typography.headlineSmall)
+                }
+                val detailsLabel = Modifier.semantics { contentDescription = "View debt details: $payer owes $recipient" }
                 if (onRecord != null) {
-                    MetalButton(onClick = { onRecord(debt) }) { Text("Record payment") }
-                    TextButton(onClick = { onOpenDebt(debt) }) { Text("View debt details") }
-                } else MetalButton(onClick = { onOpenDebt(debt) }) { Text("View debt details") }
+                    MetalButton(onClick = { onRecord(debt) }, modifier = Modifier.semantics {
+                        contentDescription = "Record payment from $payer to $recipient"
+                    }) { Text("Record payment") }
+                    TextButton(onClick = { onOpenDebt(debt) }, modifier = detailsLabel) { Text("View debt details") }
+                } else MetalButton(onClick = { onOpenDebt(debt) }, modifier = detailsLabel) { Text("View debt details") }
             }
         }
         item { Text("Pay outside FinSync, then record the completed transfer here. No money is sent by this app.") }
@@ -62,7 +78,7 @@ fun DebtScreen(group: ExpenseGroup, state: FinanceState, onBack: () -> Unit, onO
 @Composable
 fun DebtDetailsScreen(group: ExpenseGroup, state: FinanceState, from: String, to: String,
                       onBack: () -> Unit, onMarkSettled: () -> Unit, onPayment: ((Settlement) -> Unit)? = null) {
-    val debts = simplifiedDebts(groupBalances(group, state.groupExpenses, state.settlements))
+    val debts = currentGroupDebts(group, state)
     val debt = debts.find { it.from == from && it.to == to }
     val suggestionChanged = debt == null && debts.isNotEmpty()
     val history = state.settlements.filter { it.groupId == group.id && it.from == from && it.to == to }
@@ -70,7 +86,7 @@ fun DebtDetailsScreen(group: ExpenseGroup, state: FinanceState, from: String, to
     FeaturePage("Debt details", onBack, primaryAction = if (debt != null) ({
         MetalButton(onClick = onMarkSettled, modifier = Modifier.fillMaxWidth()) { Text("Mark as settled") }
     }) else null) {
-        item { GroupStorageNotice(); Text("${group.memberName(from)} → ${group.memberName(to)}", style = MaterialTheme.typography.titleLarge) }
+        item { GroupStorageNotice(); Text("${group.memberName(from)} owes ${group.memberName(to)}", style = MaterialTheme.typography.titleLarge) }
         item { FinanceCard(emphasized = debt != null) {
             Text(when {
                 suggestionChanged -> "Transfer suggestion updated"
@@ -98,7 +114,7 @@ fun SettlementScreen(group: ExpenseGroup, from: String, to: String, state: Finan
     onSave: suspend (String, String, String, String) -> String?) {
     val today = LocalGroupToday.current
     val scope = rememberCoroutineScope()
-    val debt = simplifiedDebts(groupBalances(group, state.groupExpenses, state.settlements)).find { it.from == from && it.to == to }
+    val debt = currentGroupDebts(group, state).find { it.from == from && it.to == to }
     var amount by rememberSaveable { mutableStateOf(debt?.amount?.toString().orEmpty()) }
     var date by rememberSaveable { mutableStateOf(today.toString()) }
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -114,7 +130,8 @@ fun SettlementScreen(group: ExpenseGroup, from: String, to: String, state: Finan
             if (error == null) confirm = true
         }, modifier = Modifier.fillMaxWidth(), enabled = debt != null && !saving) { Text("Review settlement") }
     }) {
-        item { GroupStorageNotice(); Text("${group.memberName(from)} → ${group.memberName(to)}", style = MaterialTheme.typography.titleLarge) }
+        item { GroupStorageNotice(); Text("From ${group.memberName(from)} to ${group.memberName(to)}",
+            Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
         item {
             Text("Outstanding: ${formatVnd(debt?.amount ?: 0)}. Record an external payment only; FinSync never transfers money.")
             Text(when {
@@ -123,7 +140,8 @@ fun SettlementScreen(group: ExpenseGroup, from: String, to: String, state: Finan
                 enteredAmount > debt.amount -> "Amount exceeds the outstanding debt."
                 remainingAfter == 0L -> "This payment clears the full outstanding debt."
                 else -> "Remaining after this payment: ${formatVnd(remainingAfter)}"
-            }, color = if (debt != null && enteredAmount != null && enteredAmount in 1..debt.amount)
+            }, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = if (debt != null && enteredAmount != null && enteredAmount in 1..debt.amount)
                 MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
         }
         if (debt != null) item { ChoiceChips(listOf("Full amount", "Partial payment"),

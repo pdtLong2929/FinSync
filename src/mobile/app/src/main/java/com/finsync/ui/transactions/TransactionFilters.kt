@@ -9,7 +9,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.finsync.domain.*
@@ -102,7 +103,7 @@ fun TransactionFilterSheet(
         wallet.id to (wallet.name + if (wallet.archived) " · Archived" else "")
     }
     val selectedWallet = walletOptions.find { it.first == walletId }?.second ?: "All wallets"
-    val filterListMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.28f).dp
+    val filterListMaxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * 0.28f }
 
     ModalBottomSheet(onDismissRequest = onDismiss,containerColor=LiquidSurfaceTokens.frost) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = Space.medium),

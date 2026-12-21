@@ -21,7 +21,7 @@ import com.finsync.ui.theme.*
 @Composable
 internal fun GroupOverviewCard(state: FinanceState) {
     val groups = state.groups.filter { it.joined }
-    val debts = groups.flatMap { simplifiedDebts(groupBalances(it, state.groupExpenses, state.settlements)) }
+    val debts = groups.flatMap { currentGroupDebts(it, state) }
     val owed = debts.filter { it.to == "me" }.sumOf { it.amount }
     val owing = debts.filter { it.from == "me" }.sumOf { it.amount }
     LiquidCard(Modifier.fillMaxWidth(), foil = true) {

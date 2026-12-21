@@ -21,6 +21,7 @@ fun CreateGroupScreen(onBack: () -> Unit, onSave: suspend (String, String, Strin
 @Composable
 fun CreateGroupScreen(onBack: () -> Unit, existing: ExpenseGroup?,
                       onSave: suspend (String, String, String) -> String?) {
+    val server = com.finsync.groups.LocalServerGroups.current
     var name by rememberSaveable { mutableStateOf(existing?.name.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(existing?.description.orEmpty()) }
     var type by rememberSaveable { mutableStateOf(existing?.type ?: "HOME") }
@@ -42,7 +43,7 @@ fun CreateGroupScreen(onBack: () -> Unit, existing: ExpenseGroup?,
     }) {
         item { GroupStorageNotice() }
         item { ChromeTextField(name, { name = it; error = null }, Modifier.fillMaxWidth(), enabled = !saving, label = { Text("Group name") }, singleLine = true) }
-        item { OptionPicker("Group type", groupTypeLabel(type), groupTypes.values.toList(), { label -> type = groupTypes.entries.first { it.value == label }.key }) }
+        if (server == null) item { OptionPicker("Group type", groupTypeLabel(type), groupTypes.values.toList(), { label -> type = groupTypes.entries.first { it.value == label }.key }) }
         item { ChromeTextField(description, { description = it; error = null }, Modifier.fillMaxWidth(), enabled = !saving, label = { Text("Description (optional)") }) }
         item { Text("VND · You are the owner. Add members after creating the group.") }
     }
@@ -60,14 +61,15 @@ fun MembersScreen(group: ExpenseGroup, state: FinanceState, onBack: () -> Unit, 
     var editedName by rememberSaveable { mutableStateOf("") }
     var editError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val balances = groupBalances(group, state.groupExpenses, state.settlements)
+    val balances = currentGroupBalances(group, state)
     FeaturePage("Group members", { if (!saving) onBack() }, name.isNotBlank()) {
-        item { GroupStorageNotice(); Text(if (LocalDeviceGroupLedger.current) "Add people to this device's shared ledger."
+        item { GroupStorageNotice(); Text(if (com.finsync.groups.LocalServerGroups.current != null) "Guest members are saved to this group's server ledger."
+            else if (LocalDeviceGroupLedger.current) "Add people to this device's shared ledger."
             else "Local invite code: ${group.invite} · No online sharing") }
         if (onSection != null) item { GroupSectionTabs("Members", onSection) }
         if (onInvite != null && group.owner == "me") item { MetalButton(onClick = onInvite, enabled = !saving,
             modifier = Modifier.fillMaxWidth()) { Text("Invite members") }
-            Text("Adding a local member below does not create an account or send an invitation.", style = MaterialTheme.typography.bodySmall)
+            Text(if (com.finsync.groups.LocalServerGroups.current != null) "Adding a guest does not register an account. Share an invitation token to invite a real user." else "Adding a local member below does not create an account or send an invitation.", style = MaterialTheme.typography.bodySmall)
         }
         items(group.members, key = { it.id }) { member ->
             Column {

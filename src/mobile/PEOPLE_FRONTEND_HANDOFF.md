@@ -1,5 +1,10 @@
 # Friends, group invitations and account frontend
 
+> 2026-11-25: Server groups now has a separate real invitation-token create/accept
+> flow; see PA4_BACKEND_INTEGRATION.md. The disconnected `social/` draft behavior
+> documented below still applies to Friends/email invitations and local codes.
+> It is not silently promoted to remote delivery.
+
 2026-11-23. Android Kotlin / Jetpack Compose / Material 3. Frontend only.
 This describes the UI and adapter requirements; it does not define or change the
 team's deployed API contracts. No Groups/Friends backend has been connected.
@@ -88,11 +93,6 @@ Backend responsibilities before enabling delivery:
   Existing avatar/birthday/bio limitations are unchanged by this task.
 
 ## Real bank-transfer capture: research, not implemented
-
-**Superseded by the user's explicit Android-listener follow-up on 2026-11-23:**
-see [BANK_NOTIFICATION_CAPTURE.md](BANK_NOTIFICATION_CAPTURE.md) for the implemented
-local opt-in review feature. The original research/proposal below is historical;
-bank/provider API integration is still not implemented.
 
 No notification/SMS reader, bank connection, new system permission, actual money
 movement or automatic financial import is enabled in this delivery.

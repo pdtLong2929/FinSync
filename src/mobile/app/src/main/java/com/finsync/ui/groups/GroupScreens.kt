@@ -30,9 +30,18 @@ internal val LocalGroupToday = compositionLocalOf { DemoFixtures.today }
 
 @Composable
 internal fun GroupStorageNotice() {
-    if (LocalDeviceGroupLedger.current) Text("Saved on this device", style = MaterialTheme.typography.labelSmall)
+    if (com.finsync.groups.LocalServerGroups.current != null) Text("Server groups · VND", style = MaterialTheme.typography.labelSmall)
+    else if (LocalDeviceGroupLedger.current) Text("Saved on this device", style = MaterialTheme.typography.labelSmall)
     else DemoNotice()
 }
+
+@Composable internal fun currentGroupBalances(group: ExpenseGroup, state: FinanceState): Map<String, Long> =
+    com.finsync.groups.LocalServerGroups.current?.state?.value?.balances?.get(group.id)
+        ?: groupBalances(group, state.groupExpenses, state.settlements)
+
+@Composable internal fun currentGroupDebts(group: ExpenseGroup, state: FinanceState): List<Debt> =
+    com.finsync.groups.LocalServerGroups.current?.state?.value?.debts?.get(group.id)
+        ?: simplifiedDebts(groupBalances(group, state.groupExpenses, state.settlements))
 
 @Composable
 fun GroupFlow(state: FinanceState, finance: FinanceViewModel, route: String, navigate: (String) -> Unit, onFeedback: (String) -> Unit = {},
@@ -191,7 +200,7 @@ fun GroupListScreen(state: FinanceState, onOpen: (String) -> Unit, onCreate: () 
                         Text(formatVnd(state.groupExpenses.filter { it.groupId == group.id }.sumOf { it.amount }),
                             style = MaterialTheme.typography.labelLarge)
                     }
-                    val debts = simplifiedDebts(groupBalances(group, state.groupExpenses, state.settlements))
+                    val debts = currentGroupDebts(group, state)
                     val net = debts.filter { it.to == "me" }.sumOf { it.amount } - debts.filter { it.from == "me" }.sumOf { it.amount }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.small), verticalArrangement = Arrangement.spacedBy(Space.small)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(-Space.small)) {
@@ -264,7 +273,7 @@ fun GroupDetailsScreen(group: ExpenseGroup, state: FinanceState, onBack: () -> U
         }
     }
 }
-internal fun ExpenseGroup.memberName(id: String) = members.find { it.id == id }?.name ?: "Former member"
+internal fun ExpenseGroup.memberName(id: String) = if (id == "group-fund") "Shared group fund" else members.find { it.id == id }?.name ?: "Former member"
 @Preview(showBackground = true)
 @Composable private fun GroupListPreview() { FinSyncTheme { GroupListScreen(FinanceState(), {}, {}, { null }) } }
 @Preview(showBackground = true)

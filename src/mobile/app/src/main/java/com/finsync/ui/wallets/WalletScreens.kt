@@ -1,5 +1,7 @@
 package com.finsync.ui.wallets
 
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
@@ -29,7 +31,8 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WalletListScreen(state: FinanceState, hidden: Boolean, onPrivacy: () -> Unit, onOpen: (String) -> Unit,
-                     onCreate: () -> Unit, mode: LoadState = LoadState.Ready, onRetry: () -> Unit = {}, onHistory: () -> Unit = {}, onTransfer: () -> Unit = {}, onTransferHistory: () -> Unit = {}) {
+                     onCreate: () -> Unit, mode: LoadState = LoadState.Ready, onRetry: () -> Unit = {}, onHistory: () -> Unit = {}, onTransfer: () -> Unit = {}, onTransferHistory: () -> Unit = {},
+                     onBack: (() -> Unit)? = null) {
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("Active") }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -42,7 +45,7 @@ fun WalletListScreen(state: FinanceState, hidden: Boolean, onPrivacy: () -> Unit
         if(index >= 0) listState.requestScrollToItem(index + 2 + if(searchExpanded || state.wallets.size > 4) 1 else 0, returnOffset)
         returnWalletId = null
     }
-    FeaturePage("Wallets", compact = true, listState = listState, headerAction = {
+    FeaturePage(if (LocalServerLedger.current) "Server wallets · VND" else "Wallets", onBack, compact = true, listState = listState, headerAction = {
         IconButton(onClick = onCreate, modifier=Modifier.liquidGlass(MaterialTheme.shapes.medium,4.dp)) { Icon(painterResource(R.drawable.ic_add), "Create wallet") }
     }) {
         item { WalletBalanceHero(personalNetWorth(state.wallets, state.entries), hidden, onPrivacy) }
@@ -125,15 +128,23 @@ fun WalletDetailsScreen(wallet: Wallet, entries: List<LedgerEntry>, hidden: Bool
 }
 
 @Composable
-fun WalletFormScreen(wallet: Wallet?, onBack: () -> Unit, onSave: (String, WalletType, String) -> String?) {
+fun WalletFormScreen(wallet: Wallet?, onBack: () -> Unit, onSave: suspend (String, WalletType, String) -> String?) {
     var name by rememberSaveable { mutableStateOf(wallet?.name ?: "") }
     var type by rememberSaveable { mutableStateOf(wallet?.type?.name ?: WalletType.CASH.name) }
     var opening by rememberSaveable { mutableStateOf("0") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val dirty = name != (wallet?.name ?: "") || opening != "0" || type != (wallet?.type?.name ?: WalletType.CASH.name)
     FeaturePage(if (wallet == null) "Create wallet" else "Edit wallet", onBack, dirty, primaryAction = {
         ErrorText(error)
-        MetalButton(onClick = { error = onSave(name, WalletType.valueOf(type), opening) }, modifier = Modifier.fillMaxWidth()) { Text("Save wallet") }
+        MetalButton(onClick = {
+            saving = true
+            scope.launch {
+                error = onSave(name, WalletType.valueOf(type), opening)
+                if (error != null) saving = false
+            }
+        }, modifier = Modifier.fillMaxWidth(), enabled = !saving) { Text("Save wallet") }
     }) {
         item { DemoNotice() }
         item { ChromeTextField(name, { name = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Wallet name") }, singleLine = true) }

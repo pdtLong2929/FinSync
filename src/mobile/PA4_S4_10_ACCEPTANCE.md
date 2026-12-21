@@ -1,5 +1,11 @@
 # PA4 S4-10 — Android frontend acceptance
 
+> **2026-11-25 update:** The local-only acceptance below remains historical for
+> On this device mode. Actual authenticated Groups/debt API integration has since
+> been added. See [PA4_BACKEND_INTEGRATION.md](PA4_BACKEND_INTEGRATION.md) and
+> FRONTEND_STATUS.md for supported server operations, verification and the
+> expense/payment edit/delete endpoints still absent from the backend.
+
 > Performed by: Nguyễn Phú Đạt (24120038) | Reviewed by: Pending team review | Edited by: Nguyễn Phú Đạt
 
 Audit date: 2026-11-24. Scope: group expenses and debt/settlement bookkeeping.

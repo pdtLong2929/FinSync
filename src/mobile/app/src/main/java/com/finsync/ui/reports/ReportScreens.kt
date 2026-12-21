@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +45,7 @@ fun ReportFlow(state: FinanceState, finance: FinanceViewModel, route: String, na
                     initialQuestion = if (route.substringBefore('?') == "charts/trend") AnalyticsQuestion.Trend else AnalyticsQuestion.Categories,
                     initialStart = dates["start"], initialEnd = dates["end"])
             }
+            route == "ai-advisor" -> AiAdvisorScreen { navigate("") }
             route == "insights" -> InsightsScreen({ navigate("") })
             else -> ReportsScreen(state, route, { navigate(it) }, onTransaction = onTransaction)
         }
@@ -56,12 +58,14 @@ fun ReportsScreen(state: FinanceState, page: String, onOpen: (String) -> Unit, m
         LiquidReportsHome(state, onOpen, mode, onTransaction)
         return
     }
-    var month by rememberSaveable { mutableStateOf(YearMonth.from(DemoFixtures.today).toString()) }
+    val today = if (LocalServerLedger.current) LocalDate.now() else DemoFixtures.today
+    val aiAvailable = LocalAiAccount.current != null
+    var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
-    val months = (state.entries.map { YearMonth.from(it.date) } + (0L..5L).map { YearMonth.from(DemoFixtures.today).minusMonths(it) }).distinct().sortedDescending()
+    val months = (state.entries.map { YearMonth.from(it.date) } + (0L..5L).map { YearMonth.from(today).minusMonths(it) }).distinct().sortedDescending()
     var rangeMode by rememberSaveable { mutableStateOf(false) }
-    var startDraft by rememberSaveable { mutableStateOf(DemoFixtures.today.withDayOfMonth(1).toString()) }
-    var endDraft by rememberSaveable { mutableStateOf(DemoFixtures.today.toString()) }
+    var startDraft by rememberSaveable { mutableStateOf(today.withDayOfMonth(1).toString()) }
+    var endDraft by rememberSaveable { mutableStateOf(today.toString()) }
     var appliedStart by rememberSaveable { mutableStateOf(startDraft) }
     var appliedEnd by rememberSaveable { mutableStateOf(endDraft) }
     var rangeError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -69,7 +73,7 @@ fun ReportsScreen(state: FinanceState, page: String, onOpen: (String) -> Unit, m
     val selectedMonth = YearMonth.parse(month)
     val start = if (rangeMode) LocalDate.parse(appliedStart) else selectedMonth.atDay(1)
     val end = if (rangeMode) LocalDate.parse(appliedEnd) else selectedMonth.atEndOfMonth()
-    val chartEnd = if (start <= DemoFixtures.today) minOf(end, DemoFixtures.today) else end
+    val chartEnd = if (start <= today) minOf(end, today) else end
     val periodLabel = if (rangeMode) "$start to $end" else month
     val selectedEntries = remember(state.entries, start, end) { periodEntries(state.entries, start, end) }
     val report = remember(state.entries, start, end) { periodReport(state.entries, start, end) }
@@ -90,7 +94,7 @@ fun ReportsScreen(state: FinanceState, page: String, onOpen: (String) -> Unit, m
             item {
                 ErrorText(rangeError)
                 MetalButton(onClick = {
-                    rangeError = reportRangeError(startDraft, endDraft, DemoFixtures.today)
+                    rangeError = reportRangeError(startDraft, endDraft, today)
                     if (rangeError == null) { appliedStart = startDraft; appliedEnd = endDraft; selectedCategory = null }
                 }) { Text("Apply dates") }
                 Text("Showing: $appliedStart to $appliedEnd")
@@ -103,7 +107,7 @@ fun ReportsScreen(state: FinanceState, page: String, onOpen: (String) -> Unit, m
                 val delta = report.expenses - previous.expenses
                 if (previous.expenses == 0L) Text("No expense data for ${friendlyMonth(selectedMonth.minusMonths(1))}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else Text("${if (delta > 0) "↑" else if (delta < 0) "↓" else "="} ${"%.0f".format(Locale.ENGLISH, kotlin.math.abs(delta.toDouble()) * 100 / previous.expenses)}% · vs ${friendlyMonth(selectedMonth.minusMonths(1))}")
-                if (selectedMonth == YearMonth.from(DemoFixtures.today)) Text("Month to date · previous month in full", style = MaterialTheme.typography.labelSmall)
+                if (selectedMonth == YearMonth.from(today)) Text("Month to date · previous month in full", style = MaterialTheme.typography.labelSmall)
             } }
         if (mode in listOf(LoadState.Ready, LoadState.Offline) && (report.income != 0L || report.expenses != 0L)) {
             item { FinanceCard(emphasized = true) {
@@ -165,7 +169,10 @@ fun ReportsScreen(state: FinanceState, page: String, onOpen: (String) -> Unit, m
             item { MetalOutlineButton(onClick = { onOpen("categories") }) { Text("Category spending breakdown") } }
             item { MetalButton(onClick = { onOpen("budgets") }) { Text("Manage budgets") } }
             item { MetalOutlineButton(onClick = { onOpen("goals") }) { Text("Savings goals") } }
-            item { TextButton(onClick = { onOpen("insights") }) { Text("Spending guide") } }
+            if (aiAvailable) {
+                item { ChromeButton(onClick = { onOpen("ai-advisor") }) { Text("AI Financial Advisor") } }
+                item { MetalOutlineButton(onClick = { onOpen("export") }) { Text("Export PDF or Excel") } }
+            } else item { TextButton(onClick = { onOpen("insights") }) { Text("Spending guide") } }
         }
     }
 }
@@ -217,21 +224,31 @@ fun BudgetScreen(state: FinanceState, onBack: () -> Unit, onEdit: (String) -> Un
 }
 
 @Composable
-fun BudgetForm(state: FinanceState, budget: Budget?, onBack: () -> Unit, onSave: (String?, String, String, BudgetCycle) -> String?) {
+fun BudgetForm(state: FinanceState, budget: Budget?, onBack: () -> Unit, onSave: suspend (String?, String, String, BudgetCycle) -> String?) =
+    BudgetForm(state, budget, onBack, false, onSave)
+
+@Composable
+internal fun BudgetForm(state: FinanceState, budget: Budget?, onBack: () -> Unit, fixedPeriod: Boolean,
+    onSave: suspend (String?, String, String, BudgetCycle) -> String?) {
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
     val categories = state.categories.filter { it.type == EntryType.EXPENSE }.map { it.name }
-    var category by rememberSaveable { mutableStateOf(budget?.category ?: categories.first()) }
+    var category by rememberSaveable { mutableStateOf(budget?.category ?: categories.firstOrNull().orEmpty()) }
     var limit by rememberSaveable { mutableStateOf(budget?.limit?.toString().orEmpty()) }
     var cycle by rememberSaveable { mutableStateOf(budget?.cycle?.name ?: BudgetCycle.Monthly.name) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     FeaturePage(if (budget == null) "Create budget" else "Edit budget", onBack,
-        category != (budget?.category ?: categories.first()) || limit != budget?.limit?.toString().orEmpty() || cycle != (budget?.cycle?.name ?: BudgetCycle.Monthly.name), primaryAction = {
+        category != (budget?.category ?: categories.firstOrNull().orEmpty()) || limit != budget?.limit?.toString().orEmpty() || cycle != (budget?.cycle?.name ?: BudgetCycle.Monthly.name), primaryAction = {
             ErrorText(error)
-            MetalButton(onClick = { error = onSave(budget?.id, category, limit, BudgetCycle.valueOf(cycle)) }, Modifier.fillMaxWidth()) { Text("Save budget") }
+            MetalButton(onClick = { if (!saving) { saving = true; scope.launch {
+                error = onSave(budget?.id, category, limit, BudgetCycle.valueOf(cycle))
+                if (error != null) saving = false
+            } } }, Modifier.fillMaxWidth(), enabled = !saving) { Text("Save budget") }
         }) {
         item { DemoNotice() }
-        item { CategoryBadge(category); OptionPicker("Expense category", category, categories, { category = it }) }
+        item { CategoryBadge(category); if (fixedPeriod) Text(category) else if (categories.isNotEmpty()) OptionPicker("Expense category", category, categories, { category = it }) }
         item { AmountField(limit, { limit = it }, "Budget limit (VND)") }
-        item { ChoiceChips(BudgetCycle.entries.map { it.name }, cycle, { cycle = it }) }
+        item { if (fixedPeriod) Text(cycle) else ChoiceChips(BudgetCycle.entries.map { it.name }, cycle, { cycle = it }) }
         item { Text("Warnings appear at 80% and 100%. Group spending is excluded.") }
     }
 }

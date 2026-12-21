@@ -9,7 +9,7 @@ import java.util.Locale
 import java.util.UUID
 
 /** Real demo account contract; no credentials in logs, UI state or device storage. */
-class HttpAuthRepository(baseUrl: String, allowLocalHttp: Boolean = false,
+class HttpAuthRepository(internal val baseUrl: String, allowLocalHttp: Boolean = false,
     val sessions: AuthSessionStore = AuthSessionStore()) : AuthRepository {
     private val http = AccountHttp(baseUrl, allowLocalHttp)
     private val accountLock = Mutex()
@@ -17,6 +17,21 @@ class HttpAuthRepository(baseUrl: String, allowLocalHttp: Boolean = false,
     override val supportsAccountApi = true
     override fun acceptSession(session: AuthSession) = sessions.install(session)
     override fun clearSession() = sessions.clear()
+    /** Reuses account refresh serialization and rejects replies from a changed login. */
+    internal suspend fun groupRequest(method: String, path: String, body: JSONObject? = null): AccountReply = accountLock.withLock {
+        require(path.startsWith("groups") || path.startsWith("categories"))
+        protectedCall(method, path, body)
+    }
+
+    internal suspend fun aiRequest(path: String, body: JSONObject): AccountReply = accountLock.withLock {
+        require(path == "ai/analyses" || path.matches(Regex("ai/analyses/[0-9a-fA-F-]{36}/apply")))
+        protectedCall("POST", path, body)
+    }
+
+    internal suspend fun monthlyBudgetsForAi(month: String, currency: String): AccountReply = accountLock.withLock {
+        require(month.matches(Regex("[0-9]{4}-(0[1-9]|1[0-2])")) && currency in setOf("VND", "USD"))
+        protectedCall("GET", "budgets?periodType=MONTHLY&currencyCode=$currency&activeOn=$month-01&includeArchived=true")
+    }
 
     override suspend fun signIn(email: String, password: String): AuthResult = authResult {
         val tokens = http.call("POST", "auth/login", JSONObject().put("email", email.trim().lowercase(Locale.ROOT))
@@ -67,15 +82,25 @@ class HttpAuthRepository(baseUrl: String, allowLocalHttp: Boolean = false,
         catch (failure: AccountApiException) { if (failure.reason == AuthFailure.SessionExpired) null else failure.reason }
     }
     private suspend fun protectedCall(method: String, path: String, body: JSONObject? = null,
-        retryUnauthorized: Boolean = true, expected: AuthSession? = null): AccountReply {
+        retryUnauthorized: Boolean = true, expected: AuthSession? = null): AccountReply =
+        withAccountToken(retryUnauthorized, expected) { token -> http.call(method, path, body, token) }
+
+    internal suspend fun personalRequest(expected: AuthSession, call: suspend (String) -> AccountReply): AccountReply =
+        accountLock.withLock { withAccountToken(true, expected, call) }
+
+    private suspend fun withAccountToken(
+        retryUnauthorized: Boolean,
+        expected: AuthSession?,
+        call: suspend (String) -> AccountReply,
+    ): AccountReply {
         var session = sessions.get() ?: throw AccountApiException(AuthFailure.SessionExpired)
         if (expected != null && session.familyId != expected.familyId) throw CancellationException("Account session changed")
         if (session.isExpired()) session = rotate(session)
-        var reply = http.call(method, path, body, session.token)
+        var reply = call(session.token)
         if (sessions.get()?.familyId != session.familyId) throw CancellationException("Account session changed")
         if (retryUnauthorized && reply.status == 401 && reply.body.optString("code") == "UNAUTHORIZED") {
             session = rotate(session)
-            reply = http.call(method, path, body, session.token)
+            reply = call(session.token)
             if (sessions.get()?.familyId != session.familyId) throw CancellationException("Account session changed")
         }
         return reply

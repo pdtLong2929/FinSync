@@ -40,7 +40,7 @@ internal fun groupTypeLabel(type: String) = groupTypes[type] ?: type
 }
 
 @Composable internal fun GroupSummary(group: ExpenseGroup, state: FinanceState) {
-    val balance = groupBalances(group, state.groupExpenses, state.settlements)["me"] ?: 0L
+    val balance = currentGroupBalances(group, state)["me"] ?: 0L
     LiquidMetalSurface {
         Text(groupTypeLabel(group.type), style = MaterialTheme.typography.labelMedium)
         Text(formatVnd(state.groupExpenses.filter { it.groupId == group.id }.sumOf { it.amount }), style = MaterialTheme.typography.headlineMedium)

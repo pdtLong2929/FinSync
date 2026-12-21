@@ -45,7 +45,12 @@ class AuthBackendIntegrationTest {
     }
     private fun input(label: String, value: String) {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label))
-        compose.onNodeWithText(label).performTextReplacement(value)
+        compose.waitForIdle()
+        // These API/profile checks don't assert IME behavior (covered by AuthFlowTest).
+        // SetText avoids a focus-driven lazy-item detach during native IME animation.
+        compose.onNodeWithText(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) {
+            it(androidx.compose.ui.text.AnnotatedString(value))
+        }
     }
     private fun await(predicate: () -> Boolean) = compose.waitUntil(20_000) { predicate() }
 
@@ -127,7 +132,7 @@ class AuthBackendIntegrationTest {
         assertNull(repo.sessions.get())
     }
 
-    @Test fun duplicateRegistrationAndUnsupportedRecoveryNeverClaimSuccess() {
+    @Test fun duplicateRegistrationAndUnsupportedRecoveryIsHidden() {
         val email = "android-duplicate-${UUID.randomUUID()}@example.test"
         val password = "Local-${UUID.randomUUID()}"
         val prepared = runBlocking { repo.register(email, password, "Duplicate QA") }
@@ -141,11 +146,9 @@ class AuthBackendIntegrationTest {
         compose.onNodeWithText("This email is already registered. Sign in instead.").assertIsDisplayed()
         captureScreen("auth-live-duplicate-email", compose, nativeWindow = true)
         click("Back to sign in"); compose.onNodeWithText("Leave form").performClick()
-        click("Forgot password?"); input("Email address", email); click("Continue")
-        await { auth.state.value.failure == AuthFailure.Unsupported }
-        assertEquals(AuthPage.ForgotPassword, auth.state.value.page)
+        assertEquals(AuthPage.Login, auth.state.value.page)
+        compose.onNodeWithText("Forgot password?").assertDoesNotExist()
         compose.onNodeWithText("Request received").assertDoesNotExist()
-        captureScreen("auth-live-recovery-unsupported", compose, nativeWindow = true)
     }
 
     @Test fun unreachableBackendIsOfflineAndNeverStoresSession() = runBlocking {
