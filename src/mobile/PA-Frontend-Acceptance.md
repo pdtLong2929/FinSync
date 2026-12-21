@@ -53,6 +53,19 @@ build and install the debug/test APKs, then start the local proxy from
 adb shell am instrument -w -e runPa5Unified true -e pa5SaveFaultProxy http://10.0.2.2:18096 -e class 'com.finsync.ui.UnifiedPa5LedgerTest#longServerHistoryRestoresScrollAfterOpeningDetails,com.finsync.ui.UnifiedPa5LedgerTest#saveRetryRetainsDraftAndDoesNotDuplicateAfterLostResponse' com.finsync.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
+## Android release verification
+
+- `assembleRelease`, `bundleRelease`, and `lintRelease` passed on `08336b04`.
+  The unsigned production APK has application ID `com.finsync`, minimum SDK
+  API 26, and `debuggable=false`. The manifest excludes the local QA CA and
+  debug network configuration.
+- The separately signed `com.finsync.releaseqa` APK ran on Pixel 7 with the
+  isolated PA5 backend over HTTPS and its local QA CA. A fresh account saw an
+  empty wallet list and no Sample workspace entry. A 67,890 VND quick expense
+  persisted once and appeared in Overview, Wallets, and Reports.
+- Production signing and the final device run require the team's production
+  HTTPS URL and release signing configuration.
+
 ## Remaining acceptance work
 
 | Priority | Criterion | Evidence needed before closing |
