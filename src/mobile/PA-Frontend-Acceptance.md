@@ -37,6 +37,21 @@ Bug Report still need to be linked before the team closes acceptance.
   the seeded expense of 24,680 VND. The PDF rendered in the Android PDF viewer.
   Excel was handed to Collabora Office. Before installing it, the same action
   displayed the missing-viewer message and kept the saved file.
+- `UC-CLI-05`: Pixel 7 restored row 27 to the same screen position after
+  opening its details and returning to a 34-transaction PA5 history.
+- `UC-CLI-04` / `PA5-13`: The Pixel 7 form retained the 45,678 VND draft and
+  notes after two connection interruptions. The first stopped the request
+  before PA5 received it. The second discarded the response after PA5 created
+  the record. The final retry returned the original ID, and the server ledger
+  contained one transaction.
+
+To rerun these two cases, start the dedicated PA5 QA backend on port `18086`,
+build and install the debug/test APKs, then start the local proxy from
+`src/mobile` with `python scripts/pa5_save_fault_proxy.py`. On Pixel 7 run:
+
+```powershell
+adb shell am instrument -w -e runPa5Unified true -e pa5SaveFaultProxy http://10.0.2.2:18096 -e class 'com.finsync.ui.UnifiedPa5LedgerTest#longServerHistoryRestoresScrollAfterOpeningDetails,com.finsync.ui.UnifiedPa5LedgerTest#saveRetryRetainsDraftAndDoesNotDuplicateAfterLostResponse' com.finsync.test/androidx.test.runner.AndroidJUnitRunner
+```
 
 ## Remaining acceptance work
 
@@ -44,7 +59,6 @@ Bug Report still need to be linked before the team closes acceptance.
 | --- | --- | --- |
 | P0 | Final demo journeys and production configuration | Run account/profile, the personal ledger, groups/debts, AI and Admin Web using the same approved backend version. Install the signed release against the team’s production HTTPS URL and verify the package from a clean install. The public mobile branch needs the separately provided PA5 backend and release credentials. |
 | P0 | PA5-15 official QA closure | Reconcile verified frontend checks with the QA Lead’s case IDs and Bug Report. Record date, actual result, pass/fail and follow-up test for every fix. The official Bug Report was absent from the provided files and the refs inspected. |
-| P1 | PA3 personal finance flows | Recheck long-list scroll retention and deliberately interrupt a save to verify draft retention and retry on the signed-in server ledger. |
 | P1 | PA4 coverage and documentation | Complete any remaining invitation/settlement variants, and update screenshots plus the C4 diagram in the group’s final submission. Follow the approved PA4 scope for group corrections, deletions and refunds. |
 | P1 | PA5 budgets, savings and exports | Add file-picker cancellation to the final QA record and link the existing Excel network interruption evidence to the official case IDs. |
 | P1 | AI and features with unresolved acceptance | BASIC analysis and budget confirmation are currently supported. Verify Gemini output with the AI workstream. Reconcile receipt upload, offline sync, password recovery and custom categories with the actual backend contracts and the scope approved for submission. The inspected transaction attachment endpoint accepts file metadata and an existing `storageKey`; it does not by itself accept image bytes. |

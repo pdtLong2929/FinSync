@@ -31,12 +31,12 @@ import java.util.UUID
 class UnifiedPa5LedgerTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun account(): HttpAuthRepository = runBlocking {
+    private fun account(baseUrl: String = BuildConfig.AUTH_BASE_URL): HttpAuthRepository = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("runPa5Unified") == "true")
         val id = UUID.randomUUID().toString()
         val email = "unified-$id@example.test"
         val password = "Pa5!$id"
-        val auth = HttpAuthRepository(BuildConfig.AUTH_BASE_URL, true)
+        val auth = HttpAuthRepository(baseUrl, true)
         assertTrue(auth.register(email, password, "PA5 unified QA") is AuthResult.Registered)
         auth.acceptSession((auth.signIn(email, password) as AuthResult.SignedIn).session)
         auth
@@ -49,6 +49,89 @@ class UnifiedPa5LedgerTest {
                 FinSyncTheme { FinSyncApp(DashboardUiState.Content(DemoDashboard.data)) }
             }
         }
+    }
+
+    private fun reach(text: String): SemanticsNodeInteraction {
+        val node = compose.onNodeWithText(text)
+        if (runCatching { node.assertIsDisplayed() }.isFailure) {
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
+        }
+        return node
+    }
+
+    private fun waitText(text: String) = compose.waitUntil(20_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test fun longServerHistoryRestoresScrollAfterOpeningDetails() {
+        val auth = account()
+        val server = ServerPersonal(auth)
+        runBlocking {
+            server.saveWallet(null, null, "PA5 Scroll Wallet", WalletType.CASH, "500000")
+            val wallet = server.load().state.wallets.single()
+            val category = server.expenseCategories().first()
+            repeat(34) { index ->
+                server.saveEntry(null, null, UUID.randomUUID().toString(), "1000", wallet.id,
+                    EntryType.EXPENSE, category.id, LocalDate.now().minusDays(index.toLong()).toString(),
+                    "PA5 history row ${index + 1}")
+            }
+            assertEquals(34, server.load().state.entries.size)
+        }
+        show(auth)
+        compose.onNodeWithText("Wallets", useUnmergedTree = true).performClick()
+        waitText("PA5 Scroll Wallet")
+        reach("All personal transactions").performClick()
+        val label = "PA5 history row 27"
+        val row = reach(label)
+        val previousTop = row.fetchSemanticsNode().boundsInRoot.top
+        row.performClick()
+        waitText("Transaction details")
+        reach("Back").performClick()
+        waitText("Personal transactions")
+        row.assertIsDisplayed()
+        assertEquals(previousTop, row.fetchSemanticsNode().boundsInRoot.top, 1f)
+    }
+
+    @Test fun saveRetryRetainsDraftAndDoesNotDuplicateAfterLostResponse() {
+        val proxy = InstrumentationRegistry.getArguments().getString("pa5SaveFaultProxy")
+        assumeTrue(!proxy.isNullOrBlank())
+        val auth = account(requireNotNull(proxy))
+        val server = ServerPersonal(auth)
+        runBlocking {
+            server.saveWallet(null, null, "PA5 Retry Wallet", WalletType.CASH, "500000")
+            assertEquals("PA5 Retry Wallet", server.load().state.wallets.single().name)
+        }
+        val note = "PA5 save interruption ${UUID.randomUUID()}"
+        val error = "Could not complete the server request. Check your connection and refresh the ledger before retrying."
+        show(auth)
+        waitText("Personal net worth")
+        compose.onNodeWithContentDescription("Add expense").performClick()
+        waitText("Amount (VND)")
+        reach("Amount (VND)").performTextInput("45678")
+        reach("Notes (optional)").performTextInput(note)
+        fun assertDraft() {
+            waitText(error)
+            val displayed = reach("Amount (VND)").fetchSemanticsNode().config[
+                androidx.compose.ui.semantics.SemanticsProperties.EditableText]
+            assertEquals("45678", displayed.text.filter(Char::isDigit))
+            reach("Notes (optional)").assertTextContains(note)
+            reach("Save transaction").assertIsEnabled()
+        }
+        reach("Save transaction").performClick()
+        assertDraft()
+        assertTrue(runBlocking { server.load().state.entries.isEmpty() })
+
+        reach("Save transaction").performClick()
+        assertDraft()
+        val committed = runBlocking { server.load().state.entries.single() }
+        assertEquals(note, committed.note)
+
+        reach("Save transaction").performClick()
+        waitText("Transaction saved")
+        reach(note).assertIsDisplayed()
+        val saved = runBlocking { server.load().state.entries.single() }
+        assertEquals(committed.id, saved.id)
+        assertEquals(45_678L, saved.amount)
     }
 
     @Test fun quickExpenseAppearsAcrossTheServerWorkspace() {
