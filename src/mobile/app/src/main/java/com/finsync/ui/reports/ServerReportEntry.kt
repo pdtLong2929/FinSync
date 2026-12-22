@@ -34,7 +34,8 @@ import java.time.YearMonth
 import java.util.UUID
 
 private data class ServerBudget(val budget: Budget, val categoryId: String, val version: Long,
-    val start: String, val end: String, val spent: Long, val remaining: Long, val alert: String)
+    val start: String, val end: String, val spent: Long, val remaining: Long, val alert: String,
+    val usagePercent: String)
 
 private fun JSONObject.money(key: String) = getString(key).toBigDecimal().longValueExact()
 
@@ -43,6 +44,10 @@ private fun JSONObject.toServerBudget() = ServerBudget(
         if (getString("periodType") == "WEEKLY") BudgetCycle.Weekly else BudgetCycle.Monthly),
     getString("categoryId"), getLong("version"), getString("periodStart"), getString("periodEnd"),
     money("spentAmount"), money("remainingAmount"), getString("alertLevel"),
+    optString("usagePercent").ifBlank {
+        val limit = money("limitAmount")
+        if (limit > 0) String.format(java.util.Locale.US, "%.2f", money("spentAmount") * 100.0 / limit) else "0.00"
+    },
 )
 
 @Composable
@@ -127,7 +132,7 @@ internal fun ServerReportEntry(initialRoute: String = "home", onBack: () -> Unit
                         }
                         Text("${budget.category} · ${budget.cycle}", style = MaterialTheme.typography.titleLarge)
                         Text("${row.start} – ${row.end}")
-                        Text("${formatVnd(row.spent)} of ${formatVnd(budget.limit)}")
+                        Text("${formatVnd(row.spent)} of ${formatVnd(budget.limit)} (${row.usagePercent}%)")
                         MetalProgress(progress = { (row.spent.toDouble() / budget.limit).toFloat().coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth(), accent = color)
                         Text(when (row.alert) {
@@ -213,8 +218,11 @@ internal fun ServerReportEntry(initialRoute: String = "home", onBack: () -> Unit
 private fun GoalSummary(goal: JSONObject) {
     val target = goal.money("targetAmount")
     val saved = goal.money("savedAmount")
+    val percent = goal.optString("progressPercent").ifBlank {
+        if (target > 0) String.format(java.util.Locale.US, "%.2f", saved * 100.0 / target) else "0.00"
+    }
     Text(goal.getString("name"), style = MaterialTheme.typography.titleLarge)
-    Text("${formatVnd(saved)} of ${formatVnd(target)}")
+    Text("${formatVnd(saved)} of ${formatVnd(target)} ($percent%)")
     MetalProgress(progress = { (saved.toDouble() / target).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
     if (!goal.isNull("targetDate")) Text("Due ${goal.getString("targetDate")}")
     Text(if (goal.getBoolean("completed")) "Goal reached" else "Remaining: ${formatVnd(goal.money("remainingAmount"))}")
