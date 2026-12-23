@@ -1,0 +1,161 @@
+﻿10a26af | 2026-12-22 21:17:57 +0700 | Nguyen Nhat | feat(mobile): display usage and progress percentages on budgets and savings goals
+afe6bf0 | 2026-12-22 20:59:34 +0700 | Khiem Vuong | docs(pa5): add git log screenshots for five team members
+4b682ea | 2026-12-21 23:27:40 +0700 | Long Pham | docs: scaffold PA5 folders and report template
+80c125b | 2026-12-21 23:19:39 +0700 | Long Pham | Configure fullstack Docker Compose with Admin Web, Nginx and PA5 setup guide
+66c6b0c | 2026-12-21 23:02:30 +0700 | Long Pham | Merge PA5 AI service and connect Android advisor to Spring Boot and FastAPI
+3b495ff | 2026-12-21 22:43:42 +0700 | Long Pham | merged and create api to connect mobile and backend
+b17c7bb | 2026-12-21 20:48:48 +0700 | Nguyen Nhat | fix(mobile): remove obsolete PA4 bank notification files after merge
+97c17e7 | 2026-12-21 18:50:23 +0700 | Nguyen Nhat | merge(frontend): integrate PA5 Android app and Admin Web portal
+7cd3724 | 2026-12-21 18:49:18 +0700 | Nguyen Nhat | merge(ai): integrate FastAPI AI advisory service and docker wiring
+9d03928 | 2026-12-21 15:15:53 +0700 | Long Pham | Merge PA5 Mobile UI and Admin Web with PA5 backend for final-production
+22bcf7f | 2026-12-21 11:49:27 +0700 | Seadarkness | docs(mobile): record PA5 Android release verification
+08336b0 | 2026-12-21 11:44:17 +0700 | Seadarkness | test(mobile): cover PA5 history scroll and interrupted transaction saves
+ac000e6 | 2026-12-21 11:32:02 +0700 | Seadarkness | fix(mobile): verify PA5 transaction recovery and report opening
+b028e87 | 2026-12-21 08:33:34 +0700 | Seadarkness | feat(frontend): publish PA5 Android and Admin Web on mobile branch
+5cb9f3a | 2026-12-21 08:23:45 +0700 | Seadarkness | docs(pa5): add frontend handoff and demo cues
+e8cada1 | 2026-12-20 21:10:25 +0700 | Seadarkness | fix(mobile): clarify TalkBack labels for group splits and payments
+c03c37d | 2026-12-20 20:35:16 +0700 | Seadarkness | fix(mobile): resolve Android lint findings
+c9e3b6b | 2026-12-20 18:24:10 +0700 | Seadarkness | test(mobile): scroll to the visible payment action at large font sizes
+e994e6b | 2026-12-20 18:06:57 +0700 | Seadarkness | fix(mobile): hide unavailable PA5 account and category actions
+c6e3784 | 2026-12-20 17:59:29 +0700 | Seadarkness | feat(admin-web): publish PA5 administration portal
+a40e736 | 2026-12-20 15:56:41 +0700 | Seadarkness | fix(mobile): retry interrupted report downloads
+6b156c8 | 2026-12-20 15:43:29 +0700 | Seadarkness | feat(mobile): publish PA5 ledger without bank alerts
+9b5d918 | 2026-12-17 11:19:41 +0700 | ThasiHoaf | Delete WeeklyReport.md
+360aeb7 | 2026-12-17 11:17:36 +0700 | nthoa | chore(pa4/speckit): remove PA documentation directory
+aea83ab | 2026-12-16 20:11:49 +0700 | nthoa | feat(pa4/speckit): complete admin portal, profile, group reminders, bank parser, UI overhaul, and AI fixes
+0fcea4b | 2026-12-16 11:40:38 +0700 | nthoa | feat(ai): add mobile AI advisor UI, fix VND precision, and wire docker secrets
+3e9aae3 | 2026-12-14 21:12:15 +0700 | Nguyen Nhat | delete PA folder
+d161b6f | 2026-12-14 07:05:23 +0700 | nthoa | feat(ai): integrate FastAPI AI advisory service with PA5 backend contract
+f34bdd5 | 2026-12-14 05:39:38 +0700 | nthoa | docs: delete unused files
+7540cf7 | 2026-12-08 18:50:16 +0700 | Khiem Vuong | On feat/pa4-group-expense-debt: Backup PA3 PA4 QA before PA5
+ee68dba | 2026-12-08 18:50:16 +0700 | Khiem Vuong | index on feat/pa4-group-expense-debt: 66bb585 feat(mobile): integrate PA4 group expenses and debt APIs
+3a5572c | 2026-12-08 18:50:16 +0700 | Khiem Vuong | untracked files on feat/pa4-group-expense-debt: 66bb585 feat(mobile): integrate PA4 group expenses and debt APIs
+3e62e8c | 2026-12-06 20:17:49 +0700 | Nguyen Nhat | docs(speckit): sync V10 reference exchange rates in PA5 spec kit 003
+df03cc6 | 2026-12-06 20:15:32 +0700 | Nguyen Nhat | feat(admin): add V10 reference exchange rates and conversion API
+47438c8 | 2026-12-06 18:56:59 +0700 | Nguyen Nhat | feat(prep): add Admin Web CORS, env-based admin bootstrap, and live demo seed script
+88df03e | 2026-12-06 18:45:04 +0700 | Nguyen Nhat | docs(speckit): add PA5 spec kit artifacts for personal finance, admin, and AI
+786c9f1 | 2026-12-06 18:24:18 +0700 | Nguyen Nhat | update .gitignore
+b55f0b8 | 2026-12-04 13:40:35 +0700 | Nguyen Nhat | feat(hardening): add SpringDoc OpenAPI 3, JSON version fix, and live QA suite
+c184ec6 | 2026-12-04 13:28:09 +0700 | Nguyen Nhat | feat(ai): implement AI financial advisor, anonymization bridge, rate limiter, and V9 schema
+8986e9f | 2026-12-04 13:18:58 +0700 | Nguyen Nhat | feat(admin): implement system administration, live RBAC, and immutable audit logs
+dc06d15 | 2026-12-04 13:11:21 +0700 | Nguyen Nhat | feat(reports): implement financial reporting, MoM analytics, and PDF/Excel export
+773adb7 | 2026-12-02 07:39:37 +0700 | Nguyen Nhat | docs: remove obsolete agent and plan markdown files
+2309401 | 2026-12-01 21:17:33 +0700 | Nguyen Nhat | feat(notifications): implement in-app notifications, budget alerts, and debt reminders
+19142d9 | 2026-12-01 21:11:40 +0700 | Nguyen Nhat | feat(budget-savings): implement budgets, savings goals, and reserve guardrails
+66c8bd0 | 2026-12-01 20:57:51 +0700 | Nguyen Nhat | chore(git): ignore personal PLAN_NHAT.md
+77e7b25 | 2026-12-01 20:55:11 +0700 | Nguyen Nhat | feat(personal): implement personal wallets, transactions, group movement link, and transfers
+c161248 | 2026-12-01 20:47:14 +0700 | Nguyen Nhat | feat(account): add password reset tokens, session management, and extended profile
+e7edb1e | 2026-11-28 19:15:43 +0700 | Khiem Vuong | test(pa4): Add S4-11 Postman E2E test case evidence
+e7d8967 | 2026-11-27 19:33:20 +0700 | nthoa | docs: update Changes.md
+4104bbd | 2026-11-27 19:13:24 +0700 | nthoa | docs(pa4): finalize Part B tech stack, C4 L1 diagram, and PA4 Changes.md
+dc61229 | 2026-11-26 16:44:35 +0700 | Seadarkness | docs(pa4): add verified Android frontend evidence for section E
+7f919f0 | 2026-11-26 16:28:39 +0700 | Seadarkness | docs(pa4): complete frontend component architecture
+33b7cad | 2026-11-25 13:43:52 +0700 | Khiem Vuong | Add S4-07 Deployment Diagram & Architecture Description
+66bb585 | 2026-11-25 10:50:25 +0700 | Seadarkness | feat(mobile): integrate PA4 group expenses and debt APIs
+fd2af35 | 2026-11-25 09:23:06 +0700 | Nguyen Nhat | docs(pa4): add Nguyen Le Duc Nhat AI usage log in Appendix A.3
+448700b | 2026-11-25 09:18:16 +0700 | Nguyen Nhat | docs(pa4): complete C4 L2/L3 backend architecture and Flyway sections
+6330674 | 2026-11-25 09:15:55 +0700 | Nguyen Nhat | feat(backend): implement PA4 group expense management and smart debt simplification
+af6b1e7 | 2026-11-25 07:21:11 +0700 | Nguyen Nhat | docs(speckit): add PA4 spec kit artifacts for group expenses and debt simplification
+48ba7bd | 2026-11-24 18:06:18 +0700 | Seadarkness | feat(mobile): complete PA4 group expenses and debt frontend
+8d4427c | 2026-11-24 06:56:44 +0700 | LongPham | chore(pa4): remove temporary jira task files
+0393dd0 | 2026-11-23 11:56:43 +0700 | LongPham | docs(pa4): initialize PA4 submission skeleton, architecture templates, and Jira artifacts
+6376b02 | 2026-11-07 18:27:27 +0700 | Nguyen Nhat | add final version of report.md
+431f54f | 2026-11-07 17:57:09 +0700 | Nguyen Nhat | add final version for report.md
+7d6d4e6 | 2026-11-07 17:03:59 +0700 | Nguyen Nhat | add
+55dcf86 | 2026-11-07 17:03:24 +0700 | Nguyen Nhat | update report.md
+f22d3f9 | 2026-11-07 14:58:20 +0700 | LongPham | docs(changes): remove template instruction note and update Changes.pdf
+68f084f | 2026-11-07 14:47:24 +0700 | LongPham | chore(assets): optimize 179 PNG screenshots reducing folder from 29.3MB to 5.7MB
+8ce7108 | 2026-11-07 14:31:11 +0700 | LongPham | docs(pdf): update report.pdf to match merged report.md (88 pages)
+6de5a0a | 2026-11-07 14:30:21 +0700 | LongPham | Merge remote-tracking branch 'origin/documentation' into documentation
+1653821 | 2026-11-07 14:23:48 +0700 | LongPham | docs(submission): generate official report.pdf and organize spec-kit directory
+e27d03b | 2026-11-07 14:21:33 +0700 | LongPham | docs(notes): add explicit specification-vs-demo profile alignment notes
+567cc43 | 2026-11-07 14:17:10 +0700 | LongPham | docs(profile): harmonize profile field specification with mobile demo UI (display name, phone, DoB, bio)
+bb8c067 | 2026-11-07 14:13:26 +0700 | LongPham | docs(ai-usage): generate official AI-Usage-Notes.pdf
+793686e | 2026-11-07 14:12:57 +0700 | LongPham | docs(demo): update official unlisted YouTube demo video URL in Section E.5
+f38564f | 2026-11-07 09:51:21 +0700 | Seadarkness | fix(android): request local backend access on API 37 and add safe diagnostics
+5cd234c | 2026-11-07 08:49:35 +0700 | Seadarkness | fix(mobile): default demo API to Docker port 8080
+3971bf6 | 2026-11-06 17:31:39 +0700 | LongPham | docs(use-case): enrich Section C.3 with full system-wide Mermaid diagrams covering all 31 use cases and UML relationships
+22c96da | 2026-11-06 15:38:43 +0700 | LongPham | docs(changes): generate and add official Changes.pdf
+ca22439 | 2026-11-06 13:36:55 +0700 | LongPham | docs(git): export complete repository commit history to git-log.txt
+ed6e2f2 | 2026-11-06 13:36:42 +0700 | LongPham | chore(docker): bring docker-compose.yml into documentation branch
+68b9591 | 2026-11-06 13:28:42 +0700 | LongPham | docs(testcases): integrate 21 comprehensive E2E API test execution screenshots and matrix into report Section E.4
+6bc649f | 2026-11-06 09:27:43 +0700 | LongPham | feat(speckit): integrate .specify and specs artifacts from feat/core-system-speckit into documentation branch
+4f6c720 | 2026-11-06 08:37:48 +0700 | LongPham | docs(ai-usage): add comprehensive AI Usage Notes and expand Pham Dinh Tieu Long prompt log
+0340325 | 2026-11-06 08:31:56 +0700 | LongPham | chore: remove standalone scrum-meeting-minutes.md as content is consolidated in report.md
+68ef0d6 | 2026-11-06 07:18:39 +0700 | LongPham | docs(report): complete PA3 report parts A-F and appendix based on post-Oct-28 deliverables
+367bade | 2026-11-06 07:04:58 +0700 | LongPham | docs(scrum): add formal sprint 3 meeting minutes and action register
+5c89d77 | 2026-11-06 06:40:30 +0700 | LongPham | docs(prototypes): complete full screenshot set for UC-ACC-02
+56d0ad4 | 2026-11-06 06:39:34 +0700 | LongPham | docs(prototypes): add UC-ACC-02/S05.png oversized avatar warning
+6e606a5 | 2026-11-06 06:32:02 +0700 | LongPham | style(prototypes): crop bottom navigation bar from UC-ACC-01/S03.png
+e45f31b | 2026-11-06 06:16:30 +0700 | LongPham | docs(prototypes): complete full screenshot set for UC-ACC-01
+817185f | 2026-11-06 06:09:08 +0700 | LongPham | docs(prototypes): complete full screenshot set for UC-ADM-03
+803517a | 2026-11-06 05:06:38 +0700 | LongPham | docs(prototypes): complete full screenshot set for UC-ADM-04
+bbf25ec | 2026-11-06 04:58:03 +0700 | LongPham | docs(prototypes): complete full screenshot set for UC-ADM-02
+d5ae07b | 2026-11-06 04:47:11 +0700 | LongPham | docs(prototypes): complete full screenshot set for UC-ADM-01
+3badc4d | 2026-11-06 04:38:10 +0700 | LongPham | docs(prototypes): add UC-ACC-01 submitting and locked account screenshots
+3b03883 | 2026-11-06 03:35:05 +0700 | LongPham | Merge remote branch 'origin/documentation' into documentation
+27e6b2e | 2026-11-06 03:34:55 +0700 | LongPham | docs(prototypes): add alternative flow screenshots for account and admin use cases
+5af7f2d | 2026-11-05 14:01:59 +0700 | Nguyen Nhat | Merge branch 'task/demo_user_management' of https://github.com/pdtLong2929/FinSync into task/demo_user_management
+d4afea6 | 2026-11-05 14:01:56 +0700 | Nguyen Nhat | feat(docker): enable one-command backend demo setup
+5950027 | 2026-11-05 12:24:06 +0700 | Seadarkness | feat(mobile): integrate account APIs and profile management
+757d4f8 | 2026-11-05 11:04:14 +0700 | FIT.HCMUS | delete not use file
+1966d88 | 2026-11-05 10:15:10 +0700 | FIT.HCMUS | docs: complete session 2 Changes.md
+6bd7c2d | 2026-11-05 08:01:51 +0700 | Nguyen Nhat | feat(demo): add demo handoff documentation for account management
+07e3ae1 | 2026-11-05 07:57:38 +0700 | Nguyen Nhat | feat(demo): add demo handoff documentation for account management
+bbf9dcb | 2026-11-05 07:41:12 +0700 | Nguyen Nhat | feat(account): add JWT auth with session validation and account management
+d76a693 | 2026-11-04 22:27:13 +0700 | Nguyen Nhat | docs: ask task.md and plan.md for task assignment
+5e45f97 | 2026-11-04 22:26:44 +0700 | Nguyen Nhat | feat(entity): add JPA entities for core domain
+5e95fd4 | 2026-11-04 21:55:52 +0700 | Nguyen Nhat | docs(pa3): add account management demo plan
+4b0fad9 | 2026-11-04 16:21:55 +0700 | FIT.HCMUS | feat: add artifacts from speckit, frontend, backend of core system of FinSync
+162c19e | 2026-11-04 08:49:52 +0700 | LongPham | Merge remote branch 'origin/documentation' into documentation
+ec0951d | 2026-11-04 10:03:37 +0700 | Nguyen Nhat | chore: remove database_design for later update
+f3d256c | 2026-11-04 08:49:44 +0700 | LongPham | docs(admin-account): add UI prototype screenshots and sync use case specs
+4081e2e | 2026-11-03 08:04:47 +0700 | FIT.HCMUS | docs(uc-ai): add AI prototypes and evidence
+61ea54f | 2026-11-02 16:45:45 +0700 | Seadarkness | feat(mobile): add Liquid Metal Android frontend with local finance flows
+4acde9c | 2026-11-02 16:19:27 +0700 | LongPham | update change.md
+67d1a96 | 2026-11-02 20:47:31 +0700 | Nguyen Nhat | Merge branch 'documentation' of https://github.com/pdtLong2929/FinSync into documentation
+9548d35 | 2026-11-02 20:46:06 +0700 | Nguyen Nhat | add database design and screenshots for PA3
+b6818d5 | 2026-11-02 19:36:59 +0700 | Seadarkness | docs(pa3): correct client Figma Make prototype reference
+dbfa05f | 2026-11-02 16:26:04 +0700 | Seadarkness | docs(pa3): integrate client use cases, prototype evidence and frontend guide
+b8ab64f | 2026-11-02 15:58:26 +0700 | LongPham | add: constitution
+97bff78 | 2026-11-02 14:53:02 +0700 | FIT.HCMUS | docs: add use case AI features and screenshots folder
+11c5193 | 2026-11-02 05:34:47 +0700 | LongPham | add element for PA3
+ba55e7b | 2026-10-27 10:20:31 +0700 | Nguyen Nhat | Remove obsolete documentation files including glossary, non-functional requirements, use cases, vision, and testing context. This cleanup enhances repository clarity and focuses on essential documentation for FinSync's development and testing processes.
+b04638c | 2026-10-26 13:08:11 +0700 | Nguyen Nhat | docs(pa3): add pdf styles for Mermaid diagrams and update report template
+ab349a2 | 2026-10-25 18:42:29 +0700 | Nguyen Nhat | docs(pa3): add report template based on assignment requirements
+2f4fcf6 | 2026-10-22 21:55:26 +0700 | Nguyen Nhat | docs(pa2): finalize report, meeting records, and AI usage declarations
+49e0bd6 | 2026-10-22 06:33:57 +0700 | Nguyen Nhat | update report.md
+9cb4ef4 | 2026-10-22 02:42:57 +0700 | LongPham | docs: align constitution with Spring Boot 4.1.1
+4ae01ac | 2026-10-22 02:40:21 +0700 | LongPham | fix: resolve Spec Kit merge markers
+6e8170c | 2026-10-22 04:03:53 +0700 | FIT.HCMUS | add: add .specify/ and specs/
+a379728 | 2026-10-21 21:55:00 +0700 | Long Pham | constitution
+4ca0304 | 2026-10-21 07:44:05 +0700 | Nguyen Nhat | Refactor code structure for improved readability and maintainability
+834cdaa | 2026-10-21 07:21:30 +0700 | Nguyen Nhat | add new screenshots for git-log for Sprint2
+40f5263 | 2026-10-21 07:03:59 +0700 | Nguyen Nhat | update report.md
+02e260a | 2026-10-20 19:10:05 +0700 | Nguyen Nhat | Add sprint 2 screenshots for Git log and JIRA board
+04c6c2f | 2026-10-20 18:49:05 +0700 | Khiem Vuong | docs: Test Strategy
+b98938f | 2026-10-19 16:45:46 +0700 | Seadarkness | chore: initialize Spec Kit in src
+6c5cd20 | 2026-10-19 11:20:43 +0700 | Long Pham | add: new speckit
+94af8ca | 2026-10-19 10:29:17 +0700 | Nguyen Nhat | draft for PA2 report
+992b4bf | 2026-10-19 09:11:45 +0700 | Nguyen Nhat | add AI-Usage.md
+42b3819 | 2026-10-16 19:29:02 +0700 | Nguyen Nhat | prepare for PA2
+9194184 | 2026-10-15 07:04:30 +0700 | Nguyen Nhat | remove screenshots folder
+ddd7d3f | 2026-10-15 06:59:44 +0700 | Nguyen Nhat | update .gitignore
+7857c75 | 2026-10-14 07:10:06 +0700 | Nguyen Nhat | refactor: reorganize project structure
+8af0078 | 2026-10-14 06:48:07 +0700 | Nguyen Nhat | prepare for PA2
+0343872 | 2026-10-05 23:16:30 +0700 | Long Pham | add README
+dcf4871 | 2026-10-05 23:10:10 +0700 | Long Pham | add new structure
+0b77296 | 2026-10-05 23:06:36 +0700 | Long Pham | add document
+73ce2cb | 2026-10-05 21:04:58 +0700 | Nguyen Nhat | docs: update team member roles and responsibilities in report and add PDF export with Jira board screenshot
+5cf3c73 | 2026-10-05 06:31:54 +0700 | Nguyen Nhat | docs: update technology stack and architecture details in project report
+18639de | 2026-10-04 22:38:42 +0700 | Nguyen Nhat | chore: remove outdated report.pdf file
+bb30f98 | 2026-10-04 22:37:19 +0700 | Nguyen Nhat | docs: add comprehensive non-functional requirements specification and project management reports
+84c8bde | 2026-10-04 19:39:45 +0700 | Nguyen Nhat | docs: initialize comprehensive project documentation, architecture design, and repository structure
+be1f54e | 2026-10-04 10:40:47 +0700 | Khiem Vuong | Splitwise screenshots
+ea86684 | 2026-10-04 06:55:00 +0700 | ThaisHoaf | docs: add images to illustrate for Money Lover
+298cd0c | 2026-10-03 22:43:31 +0700 | Khiem Vuong | Splitwise screenshots
+e3a14e0 | 2026-10-03 15:41:40 +0700 | Nguyen Nhat | feat: add backend Spring Boot service, PostgreSQL database, and Docker configuration
+98327ff | 2026-10-03 14:48:30 +0700 | Nguyen Nhat | docs: add comprehensive project README and architecture documentation
+971eb17 | 2026-10-03 14:46:07 +0700 | Nguyen Nhat | chore: add screenshots directory structure with .gitkeep placeholders
+4c57b22 | 2026-10-03 14:43:54 +0700 | Nguyen Nhat | chore: initial project skeleton, gitignores and base backend
+430f83e | 2026-10-02 07:54:34 +0700 | Phß║ím ─É├¼nh Tiß╗âu Long | Initial commit
