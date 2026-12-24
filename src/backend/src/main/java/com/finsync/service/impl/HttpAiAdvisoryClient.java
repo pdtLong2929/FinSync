@@ -40,8 +40,9 @@ public class HttpAiAdvisoryClient implements AiAdvisoryClient {
         this.timeoutSeconds = Math.max(1, timeoutSeconds);
         this.maxRetries = Math.max(0, maxRetries);
         this.http = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(Math.min(10, this.timeoutSeconds)))
-                .build();
+        .version(HttpClient.Version.HTTP_1_1)
+        .connectTimeout(Duration.ofSeconds(Math.min(10, this.timeoutSeconds)))
+        .build();
     }
 
     @Override
