@@ -36,9 +36,16 @@ def _build_prompt(payload: AdvisoryAnalyzeRequest) -> str:
         "4. Only suggest budgets in budget_suggestions for EXPENSE categories, at most once per category_alias. "
         "If income_baseline > 0, the sum of all suggested_limit values plus savings_reserve MUST NOT exceed income_baseline.\n"
         "5. For each goal in goals, set status to one of ON_TRACK, SLIGHTLY_BEHIND, BEHIND, or NO_DEADLINE.\n"
-        "6. Provide concise, practical advice with no financial guarantees.\n"
-        "Input JSON:\n"
-        + json.dumps(payload.model_dump(mode="json"), separators=(",", ":"))
+       "6. Provide concise, practical advice with no financial guarantees.\n"
+"7. Return ONLY fields defined by the output JSON schema. Do not add extra fields.\n"
+"8. Use explanation, never rationale. Always include required array fields, even when empty.\n"
+"Output JSON schema:\n"
++ json.dumps(
+    AdvisoryAnalyzeResponse.model_json_schema(),
+    separators=(",", ":")
+)
++ "\nInput JSON:\n"
++ json.dumps(payload.model_dump(mode="json"), separators=(",", ":"))
     )
 
 
