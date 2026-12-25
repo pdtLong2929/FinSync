@@ -1,0 +1,29 @@
+flowchart TD
+    subgraph ClientTier["Client Tier (Mobile & Web Browsers)"]
+        AndroidApp["Android Mobile App<br/>[Kotlin 2.2.10 / Jetpack Compose BOM 2026.02.01 / Retrofit 2.11.0]<br/>Auth, Personal Wallets/Txns, Budgets, Goals, Groups, Reports & AI Advisor"]
+        AdminWeb["Admin Web Portal (src/admin-web)<br/>[React 19.2.0 / TypeScript 5.9.3 / Vite 7.3.0 / fetch]<br/>Overview Telemetry, User Lock/Unlock, Categories & USD/VND Rates"]
+    end
+
+    subgraph ComposeHost["Docker Compose Runtime (docker-compose.yml — bridge network)"]
+        InitSecrets["Secret Bootstrap Container (init-secrets)<br/>[alpine:3.21 — One-shot]<br/>Provisions DB_PASSWORD, JWT_SECRET & AI_SERVICE_TOKEN"]
+
+        ApiServer["Spring Boot REST API Server (backend)<br/>[Java 21 / Spring Boot 4.1.1 / Spring Security + Nimbus JWT]<br/>17 REST Controllers, 17 Service APIs, PDF/XLSX Export & AI Bridge"]
+
+        AiService["AI Advisory Microservice (ai-service)<br/>[Python 3.12 / FastAPI 0.2.0 / Uvicorn / httpx]<br/>POST /api/v1/advisory/analyze · Schema Grounding & Gemini Bridge"]
+
+        PostgresDB[("PostgreSQL Database (postgres)<br/>[postgres:16-alpine — DB: FinSync]<br/>ACID persistence · 23 Tables via Flyway V1..V10")]
+
+        RedisCache[("Redis Cache & Rate Limiter (redis)<br/>[redis:7-alpine — AOF + noeviction]<br/>JWT jti Denylist + Atomic Lua AI Daily Quota")]
+    end
+
+    GeminiCloud["External LLM API<br/>Google Gemini (gemini-2.5-flash)<br/>or OpenAI-compatible provider"]
+
+    AndroidApp -->|"HTTP / REST JSON + Bearer JWT<br/>Port 8080 (10.0.2.2:8080 on Emulator)"| ApiServer
+    AdminWeb -->|"HTTP / REST JSON + ADMIN_WEB JWT<br/>Vite proxy /api/v1 -> :8080"| ApiServer
+    InitSecrets -.->|"Mounts read-only secrets<br/>/run/finsync/*"| ApiServer
+    InitSecrets -.->|"Mounts DB_PASSWORD<br/>/run/finsync/DB_PASSWORD"| PostgresDB
+    InitSecrets -.->|"Mounts AI_SERVICE_TOKEN<br/>/run/finsync/AI_SERVICE_TOKEN"| AiService
+    ApiServer -->|"JDBC / TCP (SQL + PESSIMISTIC_WRITE)<br/>Port 5432"| PostgresDB
+    ApiServer -->|"RESP / TCP (Spring Data Redis + Lua)<br/>Port 6379"| RedisCache
+    ApiServer -->|"HTTP JSON + X-Internal-Token<br/>Port 8001 (30s timeout + 1 retry)"| AiService
+    AiService -->|"Outbound HTTPS JSON<br/>CAT_*/GOAL_* aggregates only"| GeminiCloud

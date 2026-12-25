@@ -1,55 +1,58 @@
 # Comprehensive Tech Stack Specification — FinSync Platform
 
-> *Document Scope: Part B (`S4-02`) — PA4-2026 (Sprint 4) | Project: FinSync (Group 04)*  
-> *Technology Coverage: Android Jetpack Compose, React Web, Spring Boot 3, Java 21, PostgreSQL 16, Redis 7, Cloud Storage, Gemini LLM (including AI Microservice & Docker Infrastructure).*
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*  
+> *Document Scope: Part B (`S4-02`, synchronized with PA5 `main` `10a26af`) — FinSync (Group 04)*  
+> *Technology Coverage: Android Jetpack Compose (`Kotlin 2.2.10`), React Web (`React 19.2.0` + `TypeScript ~5.9.3` + `Vite ^7.3.0`), Spring Boot `4.1.1` / Java `21` LTS, PostgreSQL `16` (Flyway `V1`–`V10`), Redis `7`, FastAPI `0.2.0` AI Microservice, Google Gemini API (`gemini-2.5-flash`), Docker Compose v2.*
 
 ---
 
 ## 1. Purpose, Scope, and Code-to-Architecture Conformance Principles
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-This document provides a detailed technical specification of the **FinSync** personal finance and group expense management technology stack, covering exact versions, dependencies, architectural responsibilities, runtime configurations, communication protocols, security mechanisms, and engineering rationale.
+This specification documents the complete technology stack powering the **FinSync** personal finance, group expense splitting, administration, and AI financial advisory ecosystem as consolidated on **`main` (`10a26af`)** for **PA5-2026** (incorporating the PA4 Build 2 baseline plus all PA5 Build 3 additions; see [PA5 Changes](../PA5/Changes.md)).
 
-To maintain strict **Code-to-Architecture Conformance**, every technology in this specification is categorized into one of two states:
-1. **Implemented Baseline:** Technologies, versions, and components verified directly in the current repository source code (`src/backend/`, `src/mobile/android/`, `src/ai-service/`, `docker-compose.yml`).
-2. **Target / Planned Architecture:** Technologies defined in the system-wide architectural design (`README.md`, `PA/PA4/PA4_Task_Assignment.md`, `PA/PA4/report.md`, `specs/`) to support cross-platform administration and cloud scaling, which are not yet merged into the active `src/` baseline on the current branch.
+To guarantee strict **Code-to-Architecture Conformance**, every technology entry is classified strictly against verified build manifests and runtime files in `src/` (`src/backend/pom.xml`, `src/backend/Dockerfile`, `src/mobile/gradle/libs.versions.toml`, `src/mobile/app/build.gradle.kts`, `src/admin-web/package.json`, `src/ai-service/pyproject.toml`, and `docker-compose.yml`):
+1. **Implemented Runtime Baseline (`main` `10a26af`):** Actively compiled, containerized, and executed components in `src/`.
+2. **Optional / External Cloud Integrations:** Configurable external providers (`Google Gemini API` / OpenAI-compatible LLM, optional SMTP server) with deterministic local fallbacks when credentials or hosts are absent.
 
 ---
 
 ## 2. Multi-Tier Tech Stack Architecture Overview
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
 ```mermaid
 flowchart TB
     subgraph ClientLayer["Client Tier (Presentation & Edge)"]
-        Android["Android App [Implemented]<br/>Kotlin 1.9.24 · Compose BOM 2024.09<br/>Material 3 · Retrofit 2.11<br/>Android Keystore AES-GCM"]
-        ReactWeb["React Admin Portal [Target]<br/>React 18 · TypeScript 5<br/>TailwindCSS 3 · Axios"]
+        Android["Android App [Implemented]<br/>Kotlin 2.2.10 · Compose BOM 2026.02.01<br/>Material 3 · Retrofit 2.11.0 · HttpURLConnection<br/>compileSdk 37 · AuthSessionStore (memory)"]
+        ReactWeb["Admin Web Portal [Implemented]<br/>React 19.2.0 · TypeScript ~5.9.3<br/>Vite ^7.3.0 · Native fetch · Playwright ^1.58.0"]
     end
 
     subgraph AppLayer["Application & Business Logic Tier"]
-        Backend["Spring Boot API [Implemented]<br/>Java 21 LTS · Spring Boot 3.3.6<br/>Spring Security 6 · Nimbus HS256 JWT<br/>JPA · Flyway · OpenAPI 2.6.0"]
-        AIService["AI Microservice [Baseline]<br/>Python >= 3.10 · FastAPI >= 0.111<br/>Uvicorn · Pydantic >= 2.7"]
+        Backend["Spring Boot API [Implemented]<br/>Java 21 LTS · Spring Boot 4.1.1<br/>Spring Security + Nimbus HS256 JWT<br/>JPA · Flyway · OpenAPI 3.0.2"]
+        AIService["AI Microservice [Implemented]<br/>Python >= 3.10 (3.12-slim) · FastAPI 0.2.0<br/>Uvicorn · Pydantic >= 2.7 · httpx >= 0.27"]
     end
 
-    subgraph DataLayer["Data, Caching & Storage Tier"]
-        Postgres[("PostgreSQL 16 [Implemented]<br/>postgres:16-alpine · Port 5432<br/>Flyway V1..V7 · NUMERIC(19,2)")]
-        Redis[("Redis 7 [Target]<br/>redis:7-alpine · Port 6379<br/>AOF + noeviction · JWT Denylist")]
-        LocalFS["Local Storage [Implemented]<br/>FileSystemReceiptStorage<br/>Volume: backend_receipts"]
-        CloudStore["Cloud Storage [Target]<br/>AWS S3 / Cloudinary<br/>Presigned URLs · Avatars"]
-        Postgres ~~~ LocalFS
-        Redis ~~~ CloudStore
+    subgraph DataLayer["Data, Caching & Secret Tier"]
+        Postgres[("PostgreSQL 16 [Implemented]<br/>postgres:16-alpine · Port 5432<br/>Flyway V1..V10 · 23 Tables · NUMERIC(19,2)")]
+        Redis[("Redis 7 [Implemented]<br/>redis:7-alpine · Port 6379<br/>AOF + noeviction · JWT Denylist & AI Lua Limit")]
+        InitSecrets["Secret Bootstrap [Implemented]<br/>init-secrets (alpine:3.21)<br/>/run/finsync/* read-only mount"]
     end
 
-    subgraph ExternalLayer["External AI Service"]
-        Gemini["Google Gemini LLM [Target]<br/>Gemini 1.5 Flash / Pro API<br/>De-identified Aggregates"]
+    subgraph ExternalLayer["External Providers"]
+        Gemini["External LLM Provider [Implemented]<br/>Google Gemini (gemini-2.5-flash) /<br/>OpenAI-compatible (PII-Stripped + BASIC Fallback)"]
+        SMTP["SMTP Server [Optional]<br/>JavaMail Password Reset"]
     end
 
-    Android -->|"HTTPS / JSON<br/>Bearer JWT"| Backend
-    ReactWeb -.->|"HTTPS / JSON<br/>ROLE_ADMIN JWT"| Backend
+    Android -->|"HTTP/HTTPS REST JSON<br/>Bearer JWT (:8080)"| Backend
+    ReactWeb -->|"HTTP REST JSON + ADMIN_WEB JWT<br/>Vite /api/v1 proxy -> :8080"| Backend
+    InitSecrets -.->|"DB_PASSWORD · JWT_SECRET<br/>AI_SERVICE_TOKEN"| Backend
+    InitSecrets -.->|"DB_PASSWORD"| Postgres
+    InitSecrets -.->|"AI_SERVICE_TOKEN"| AIService
     Backend -->|"JDBC / TCP<br/>Port 5432"| Postgres
-    Backend -.->|"RESP / TCP<br/>Port 6379"| Redis
-    Backend -->|"POSIX I/O<br/>(Current)"| LocalFS
-    Backend -.->|"S3 SDK<br/>(Target)"| CloudStore
-    Backend -->|"HTTP / JSON<br/>X-Service-Key :8001"| AIService
-    AIService -.->|"HTTPS REST<br/>Gemini API"| Gemini
+    Backend -->|"RESP / TCP<br/>Port 6379"| Redis
+    Backend -->|"HTTP JSON + X-Internal-Token<br/>Port 8001 (30s + 1 retry)"| AIService
+    AIService -->|"HTTPS REST JSON<br/>CAT_*/GOAL_* only"| Gemini
+    Backend -.->|"SMTP (if configured)"| SMTP
 
     classDef client fill:#efeaff,stroke:#6b55a4,color:#17122d
     classDef app fill:#e7f4fb,stroke:#39728b,color:#142e3b
@@ -57,168 +60,129 @@ flowchart TB
     classDef external fill:#f4f4f7,stroke:#696674,color:#25232c
     class Android,ReactWeb client
     class Backend,AIService app
-    class Postgres,Redis,LocalFS,CloudStore data
-    class Gemini external
+    class Postgres,Redis,InitSecrets data
+    class Gemini,SMTP external
 ```
 
 ### Summary Technology Matrix
 
-| Subsystem / Layer | Technology & Version | Status | Primary Responsibility |
+| Subsystem / Layer | Technology & Verified Version | Status (`main` `10a26af`) | Primary Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Mobile Client** | Kotlin `1.9.24`, Jetpack Compose BOM `2024.09.00`, Material 3, Retrofit `2.11.0`, Coroutines `1.8.1` | **Implemented** (`src/mobile/android`) | Native Android client for personal finance & group expense workflows |
-| **Web Admin Portal** | React `18.x`, TypeScript `5.x`, TailwindCSS `3.x`, Axios | **Target Architecture** | Administrative dashboard for user moderation, default taxonomy & analytics |
-| **Backend Core API** | Java `21` LTS, Spring Boot `3.3.6`, Spring Security 6, Nimbus JOSE/JWT, Spring Data JPA | **Implemented** (`src/backend`) | REST API, stateless JWT authentication, RBAC, and ACID financial logic |
-| **Relational Database** | PostgreSQL `16` (`postgres:16-alpine`), Flyway Core & PostgreSQL | **Implemented** (`docker-compose.yml`, `V1..V7`) | Authoritative RDBMS for ledgers, wallets, budgets, groups, and metadata |
-| **In-Memory Cache** | Redis `7` (`redis:7-alpine`, AOF + `noeviction`) | **Target Architecture** | JWT `jti` revocation denylist, session cache, and rate limiting |
-| **File & Cloud Storage** | `FileSystemReceiptStorage` (Current) $\rightarrow$ AWS S3 / Cloudinary (Target) | **Current (Local) / Target (Cloud)** | Binary storage for transaction receipt attachments and user avatars |
-| **AI & LLM Engine** | Python `>=3.10`, FastAPI `>=0.111.0` (Current) + Google Gemini `1.5 Flash / Pro` (Target) | **Current (FastAPI) / Target (Gemini API)** | De-identified spending analysis, anomaly detection, and budget advice |
-| **Container & DevOps** | Docker, Docker Compose, Maven `3.9.9`, Gradle `8.9`, Testcontainers | **Implemented** | Multi-stage container builds, local orchestration, and integration testing |
+| **Mobile Client** | Kotlin `2.2.10`, AGP `9.4.1`, Gradle `9.6.0`, Compose BOM `2026.02.01`, Material 3, Retrofit `2.11.0`, `HttpURLConnection`, `compileSdk 37`, `minSdk 26` | **Implemented** (`src/mobile/`) | Native Android client for Auth, Wallets, Personal Transactions (7s Undo), Transfers, Budgets, Savings, Groups, Debt Simplification, PDF/XLSX Export & AI Advisor |
+| **Web Admin Portal** | React `19.2.0`, TypeScript `~5.9.3`, Vite `^7.3.0`, native `fetch`, custom CSS (`styles.css`), Playwright `^1.58.0` | **Implemented** (`src/admin-web/`) | Administrative SPA for non-private telemetry, user search & lock/unlock, default system categories, and `USD/VND` reference exchange rates |
+| **Backend Core API** | Java `21` LTS, Spring Boot `4.1.1`, Spring Security + Nimbus JOSE (`oauth2-jose`), Spring Data JPA, Spring Mail, Jackson 3, SpringDoc OpenAPI `3.0.2` | **Implemented** (`src/backend/`) | Stateless REST API across **17 controllers**, **17 service interfaces**, **32 `service.impl` classes**, ACID locking, PDF/XLSX export & AI orchestration |
+| **Relational Database** | PostgreSQL `16` (`postgres:16-alpine`), Flyway Core & PostgreSQL | **Implemented** (`docker-compose.yml`, `V1`–`V10`) | Authoritative RDBMS across **23 tables** with `NUMERIC(19,2)` currency precision, `JSONB` snapshots (`ai_analyses`, `admin_audit_logs`), and `ON DELETE RESTRICT` integrity |
+| **In-Memory Cache & Rate Limiter** | Redis `7` (`redis:7-alpine`, AOF + `noeviction`) | **Implemented** (`docker-compose.yml`, `TokenBlacklist`, `AiRateLimiter`) | Immediate JWT `jti` revocation denylist (`auth:deny:access:{jti}`) and atomic Lua daily AI quota limiter (`ai:rate:{userId}:{yyyy-MM-dd}`) |
+| **AI Microservice & LLM** | Python `>=3.10` (`python:3.12-slim`), FastAPI `>=0.111.0` (`0.2.0`), Uvicorn `>=0.30.0`, Pydantic `>=2.7.0`, `httpx >=0.27.0`; Google Gemini `gemini-2.5-flash` / OpenAI-compatible `gpt-4o-mini` | **Implemented** (`src/ai-service/`) | Isolated internal microservice validating `X-Internal-Token`, forwarding anonymized `CAT_*`/`GOAL_*` aggregates to LLM providers with deterministic `BASIC` fallback |
+| **Attachment Metadata** | PostgreSQL `transaction_attachments` (`storage_key`, `original_name`, `content_type`, `size_bytes`, `sort_order`) | **Implemented (Metadata Only)** | Stores attachment descriptors under `/api/v1/transactions/{id}/attachments` (no external AWS S3/Cloudinary BLOB bucket in `main`) |
+| **Container & Secret Bootstrap** | Docker Compose v2, `init-secrets` (`alpine:3.21`), Maven `3.9.9`, Eclipse Temurin `21-jre-alpine` | **Implemented** (`docker-compose.yml`) | 5-service orchestration (`init-secrets`, `postgres`, `redis`, `backend`, `ai-service`) generating 256-bit random runtime secrets cleanly |
 
 ---
 
 ## 3. Detailed Technology Specifications
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-### 3.1. Android Jetpack Compose (Mobile Client)
+### 3.1. Android Jetpack Compose (`src/mobile/`)
+* **Implementation Status:** Implemented under `src/mobile/`.
+* **Build & Platform Configuration (`gradle/libs.versions.toml`, `gradle-wrapper.properties`, `app/build.gradle.kts`):**
+  * **Language & Toolchain:** Kotlin `2.2.10` (`org.jetbrains.kotlin.plugin.compose`), Android Gradle Plugin `9.4.1`, Gradle `9.6.0`.
+  * **SDK Targets:** `compileSdk = 37`, `targetSdk = 37`, `minSdk = 26` (Android 8.0+).
+  * **Declarative UI Framework:** Jetpack Compose BOM `2026.02.01`, Material 3 (`androidx.compose.material3:material3`), `androidx.activity:activity-compose:1.8.2`, `androidx.lifecycle:lifecycle-runtime-compose:2.9.4`, `androidx.lifecycle:lifecycle-viewmodel:2.9.4`.
+  * **State Management & Navigation:** Unidirectional Data Flow (UDF) with `StateFlow` and `rememberSaveable` / `rememberSaveableStateHolder` across four main destinations in `FinSyncApp.kt` (`Overview`, `Wallets`, `Groups`, `Reports`) routed from composition root `MainActivity.kt` (no Navigation Compose `NavController`).
+  * **Networking & Serialization:** Dual HTTP transport matching PA4 + PA5 integration:
+    * `AccountHttp` (`HttpURLConnection` on `Dispatchers.IO` + `org.json.JSONObject`) reused by `HttpAuthRepository`, `ServerGroups`, and `AiAdvisorScreen` with serialized refresh-token renewal and session-family verification.
+    * `Retrofit 2.11.0` + `OkHttp` (`PersonalApi` inside `ServerPersonal.kt`) powering personal wallets, transactions (7s Undo), internal transfers, budgets, savings goals/contributions, and binary `.pdf`/`.xlsx` report downloads via Android Storage Access Framework (`ServerExportScreen`).
+  * **Session Storage (`AuthSessionStore`):** Access and refresh tokens remain strictly in process memory (`AuthSessionStore` in `AuthSession.kt`, redacted in `toString()`); persistent local preferences (`LocalProfileStore`) and atomic device group files (`FileGroupLedgerStore` via `AtomicFile`) never store credentials. *(Note: earlier PA4 prototype `bank/` capture files were removed in `b17c7bb`).*
+  * **Testing Stack:** `junit:4.13.2`, `androidx.test.ext:junit:1.1.5`, `androidx.test:runner:1.5.2`, `androidx.compose.ui:ui-test-junit4`.
 
-* **Implementation Status:** Implemented under `src/mobile/android/`.
-* **Build & Platform Configuration (`build.gradle.kts`, `gradle-wrapper.properties`):**
-  * **Language & Toolchain:** Kotlin `1.9.24`, Android Gradle Plugin `8.7.2`, Gradle `8.9`.
-  * **SDK Targets:** `compileSdk = 35`, `targetSdk = 35`, `minSdk = 26` (Android 8.0+), Java/Kotlin JVM compatibility target `17`.
-  * **Declarative UI Framework:** Jetpack Compose BOM `2024.09.00` (Compose Compiler Extension `1.5.14`), Material 3 (`androidx.compose.material3:material3`), `activity-compose:1.9.2`, `ui-tooling-preview`.
-  * **Navigation:** `androidx.navigation:navigation-compose:2.8.0` orchestrating screen routes via `AppNavigation.kt` from the `MainActivity.kt` composition root.
-  * **State Management & Concurrency:** MVVM with Unidirectional Data Flow (UDF) powered by `lifecycle-viewmodel-compose:2.8.6`, `lifecycle-runtime-ktx:2.8.6`, `kotlinx-coroutines-android:1.8.1`, `StateFlow`, and `MutableSharedFlow`.
-  * **Networking & Serialization:** `Retrofit 2.11.0`, `converter-gson:2.11.0`, `Gson 2.11.0`, and `OkHttp` (configured in `ApiClient.kt` to inject `Authorization: Bearer <token>`, emit `sessionExpired` on HTTP `401` responses, upload receipts via `@Multipart`, and download attachments via `@Streaming` with `X-Receipt-Access-Token`).
-  * **Environment Configuration:** `BuildConfig.API_BASE_URL` sourced from Gradle property `API_BASE_URL` (defaulting to `http://10.0.2.2:8080/api/` for the Android Emulator).
-  * **Local Cryptographic Storage (`SecureTokenStore.kt`):** Access tokens are never stored in plaintext. Tokens are encrypted using `AES/GCM/NoPadding` (12-byte IV, 128-bit authentication tag) with a key generated and protected inside `AndroidKeyStore` (alias `finsync-access-token`), then persisted as Base64 in `SharedPreferences` (`MODE_PRIVATE`).
-  * **Testing Stack:** `junit:4.13.2`, `androidx.test.ext:junit:1.3.0`, `espresso-core:3.7.0`, `ui-test-junit4`.
-* **Architectural Rationale:** Jetpack Compose eliminates XML boilerplate, binds declaratively to reactive `StateFlow` financial snapshots, and delivers native performance alongside hardware-backed `AndroidKeyStore` security.
+### 3.2. React + TypeScript Admin Web Portal (`src/admin-web/`)
+* **Implementation Status:** Implemented under `src/admin-web/`.
+* **Build & Dependency Configuration (`package.json`, `vite.config.ts`):**
+  * **Core UI Library:** **React `19.2.0`** (`react`, `react-dom`) SPA rendered from `src/main.tsx` $\rightarrow$ `src/App.tsx`.
+  * **Language & Bundler:** **TypeScript `~5.9.3`** (`tsc --noEmit`) compiled by **Vite `^7.3.0`** serving development proxy `/api/v1 -> http://127.0.0.1:8080` on `127.0.0.1:5173`.
+  * **Styling & HTTP Transport:** Semantic custom stylesheet (`src/styles.css` — no TailwindCSS) and typed native **`fetch`** client (`AdminApi` in `src/api.ts` — no Axios) keeping JWTs strictly in memory, issuing `clientType = "ADMIN_WEB"` login checks, auto-refreshing `401` tokens safely, and forcing sign-out on expired/locked sessions.
+  * **E2E Verification:** **Playwright `^1.58.0`** (`npm run test:e2e`, `playwright.config.ts`).
+* **Functional Modules (`src/screens.tsx`):**
+  * `Overview`: Non-private system telemetry counters (`/api/v1/admin/telemetry`).
+  * `Users`: Search/status filtering and lock/unlock workflow with mandatory non-blank reason (`/api/v1/admin/users/**`).
+  * `Categories`: System default `INCOME`/`EXPENSE` taxonomy CRUD, optimistic `@Version` edits, archive/restore (`/api/v1/admin/categories/**`).
+  * `ExchangeRates`: Append-only reference `USD/VND` rate management & history (`/api/v1/admin/exchange-rates`).
 
----
-
-### 3.2. React Web (System Administration Portal)
-
-* **Implementation Status:** Target Architecture (not yet present under `src/` on the current branch; specified in `README.md`, `PA/PA4/PA4_Task_Assignment.md`, and `PA/PA4/report.md`).
-* **Specified Technology Stack:**
-  * **Core UI Library:** **React 18** (Concurrent rendering, Hooks, Functional Components) deployed as a Single-Page Application (SPA).
-  * **Language:** **TypeScript 5** for static type safety across administrative API DTOs, financial metrics tables, and configuration forms.
-  * **Styling System:** **TailwindCSS 3** (utility-first styling) for responsive, maintainable data tables, moderation views, and analytics dashboards.
-  * **HTTP Client:** **Axios** configured with a centralized `baseURL`, request interceptors attaching Bearer JWTs (`ROLE_ADMIN`), and response interceptors handling token expiration and forced sign-out.
-* **Functional Responsibilities:**
-  * **User Moderation:** Inspect registered accounts, lock/unlock compromised or policy-violating users.
-  * **Default Taxonomy Governance:** Create, update, and archive global system income/expense categories (`categories`).
-  * **Platform Analytics:** Monitor user growth, group activity metrics, and operational service health.
-* **Security Boundary:** Communicates exclusively with Spring Boot Admin REST endpoints (`/api/v1/admin/**`) over HTTPS, enforced via Spring Security RBAC (`ROLE_ADMIN`), with zero direct access to PostgreSQL, Redis, or Gemini APIs.
-
----
-
-### 3.3. Spring Boot 3 & Java 21 (Backend Core REST API)
-
+### 3.3. Spring Boot 4 & Java 21 (`src/backend/`)
 * **Implementation Status:** Implemented under `src/backend/`.
 * **Runtime & Build Configuration (`pom.xml`, `Dockerfile`):**
-  * **JDK / Runtime:** **Java 21 LTS** (`<java.version>21</java.version>`), compiled via multi-stage Docker build using `maven:3.9.9-eclipse-temurin-21` and executed on `eclipse-temurin:21-jre-jammy` under a non-privileged system user (`useradd --system app`).
-  * **Framework:** **Spring Boot `3.3.6`** (`spring-boot-starter-parent:3.3.6`). *(Conformance note: earlier draft notes in `report.md` Section C.2 referenced `4.1.1`, whereas `src/backend/pom.xml` pins `3.3.6` on Java 21 LTS).*
-* **Core Dependencies & Modules:**
-  * `spring-boot-starter-web`: Embedded Tomcat REST MVC server on port `8080` (`server.servlet.context-path: /api`), ISO-8601 date serialization (`write-dates-as-timestamps: false`).
-  * `spring-boot-starter-validation`: Jakarta Bean Validation (`@Valid`, `@NotBlank`, `@Positive`) paired with `ApiExceptionHandler` for standardized error payloads (`400/401/403/404/409/422`).
-  * `spring-boot-starter-security` & `spring-boot-starter-oauth2-resource-server`:
-    * Enforces **Stateless** session policy (`SessionCreationPolicy.STATELESS`), disables CSRF for Bearer-token APIs, and enables `@EnableMethodSecurity`.
-    * Uses **Nimbus JOSE/JWT** (`NimbusJwtEncoder` / `NimbusJwtDecoder`) signing and verifying **HMAC-SHA256 (`HS256`)** JWTs with a `JWT_SECRET` of at least 32 bytes (256 bits).
-    * Hashes user passwords using **`BCryptPasswordEncoder(12)`** (cost factor 12).
-  * `spring-boot-starter-data-jpa`: Hibernate ORM configured with `ddl-auto: validate` (enforcing strict Entity-to-Schema parity) and `hibernate.jdbc.time_zone: UTC`.
-  * `flyway-core` & `flyway-database-postgresql`: Executes deterministic schema migrations at startup.
-  * `springdoc-openapi-starter-webmvc-ui:2.6.0`: Exposes OpenAPI v3 specs (`/api/v3/api-docs`) and interactive Swagger UI (`/api/swagger-ui.html`).
-  * **Testing Stack:** `spring-boot-starter-test`, `spring-security-test`, `org.testcontainers:junit-jupiter`, and `org.testcontainers:postgresql` for live PostgreSQL 16 integration verification.
-* **Domain & Engineering Patterns:**
-  * **Layered Architecture:** `controller` $\rightarrow$ `service` $\rightarrow$ `repository` $\rightarrow$ `entity`, complemented by `domain`, `dto`, `security`, and `config` packages.
-  * **Monetary Precision (`Money.java`):** Enforces strict currency rules (`VND` scale `0`, `USD` scale `2`) with `RoundingMode.UNNECESSARY` to eliminate floating-point drift.
-  * **Idempotent Financial Mutations:** `IdempotencyService` validates `Idempotency-Key` headers and request payload hashes to prevent duplicate transfers or transactions on network retries.
-  * **Soft Delete & Undo:** `TransactionUndoService` supports reversible deletions via undo receipts.
-  * **Transactional Concurrency:** `@Transactional` boundaries paired with database constraints and pessimistic locking (`PESSIMISTIC_WRITE`) for concurrent balance mutations.
+  * **JDK & Build:** **Java 21 LTS** (`<java.version>21</java.version>`), multi-stage container build on `maven:3.9.9-eclipse-temurin-21-alpine` producing `/app/app.jar` on `eclipse-temurin:21-jre-alpine` running as non-root `appuser` (`10001:10001`).
+  * **Framework:** **Spring Boot `4.1.1`** (`spring-boot-starter-parent:4.1.1`) exposing Spring MVC REST APIs on port `8080` under `/api/v1/**`.
+* **Core Modules & Engineering Patterns:**
+  * `spring-boot-starter-webmvc` & Jackson 3 (`tools.jackson.databind.*`, `fail-on-unknown-properties=true`).
+  * `spring-boot-starter-security` + `spring-security-oauth2-jose`: Stateless filter chain (`SessionCreationPolicy.STATELESS`), CORS configuration for Admin Web origins, **`BCryptPasswordEncoder(12)`**, **Nimbus JOSE (`NimbusJwtEncoder` / `NimbusJwtDecoder`)** HMAC-SHA256 (`HS256`) JWTs, `SessionValidator` live Postgres status/role verification on every request, and `ROLE_ADMIN` guard on `/api/v1/admin/**`. *(No Google OAuth2 social login or JJWT dependency is active in `main`.)*
+  * `spring-boot-starter-data-jpa` & `spring-boot-starter-flyway`: `ddl-auto=validate`, `open-in-view=false`, Flyway `V1`–`V10`.
+  * `spring-boot-starter-mail`: `SmtpPasswordResetNotifier` supporting optional SMTP reset delivery (safe redacted log fallback when `spring.mail.host` is unset).
+  * `springdoc-openapi-starter-webmvc-ui:3.0.2`: OpenAPI spec (`/v3/api-docs`) and Swagger UI (`/swagger-ui.html`) configured via `OpenApiConfig` (`bearerAuth` scheme).
+  * **Financial & Export Engines:** `MoneyValidation` (`VND` scale `0`, `USD` scale `<= 2`), `IdempotencySupport` (`requestId` + SHA-256 `requestHash`), `ExpenseSplitCalculator` (4-mode minor-unit largest-remainder splitter), `DebtSimplificationEngine` ($O(V \log V)$ greedy two-heap), `BudgetAndSavingsMath` (§4.5 reserve guardrails), `ReportExportSupport` (zero-dependency PDF 1.4 & OOXML `.xlsx` exporter), `ExchangeRateMath`, `NotificationEmitter`, and `AiAdvisoryEngine`.
 
----
+### 3.4. PostgreSQL 16 (`postgres:16-alpine` & Flyway `V1`–`V10`)
+* **Implementation Status:** Implemented in `docker-compose.yml` (`postgres`) and `src/backend/src/main/resources/db/migration/`.
+* **Container & Connection:** `postgres:16-alpine`, database `FinSync`, user `finsync`, password read from `/run/finsync/DB_PASSWORD` provisioned by `init-secrets`, persistent volume `demo_postgres_data`, internal port `5432`, healthcheck `pg_isready -h 127.0.0.1 -U finsync -d FinSync`.
+* **Schema Evolution (`V1`–`V10`, `23` tables total):**
+  * `V1__create_account_tables.sql` *(PA3)*: `users`, `auth_sessions`.
+  * `V2__create_group_expense_tables.sql` *(PA4)*: `categories`, `groups`, `group_members`, `group_invitations`, `group_wallets`, `group_expenses`, `group_fund_entries`, `group_expense_splits`, `settlements`.
+  * `V3__seed_default_categories.sql` *(PA4)*: Seeds 8 default `EXPENSE` and 3 `INCOME` categories deterministically.
+  * `V4__create_password_reset_tokens.sql` *(PA5)*: `password_reset_tokens`.
+  * `V5__create_personal_finance_tables.sql` *(PA5)*: `personal_wallets`, `personal_transactions`, `transaction_attachments`, `wallet_transfers`.
+  * `V6__create_budget_and_savings_tables.sql` *(PA5)*: `budgets`, `savings_goals`, `savings_contributions`.
+  * `V7__create_notifications_table.sql` *(PA5)*: `notifications`.
+  * `V8__create_admin_audit_logs_table.sql` *(PA5)*: `admin_audit_logs`.
+  * `V9__create_ai_analyses_table.sql` *(PA5)*: `ai_analyses` + `ALTER TABLE notifications` FK.
+  * `V10__create_exchange_rates_table.sql` *(PA5)*: `exchange_rates` + initial `1 USD = 25000 VND` seed row.
+* **Data Invariants:** `UUID` PKs across all tables inheriting `BaseEntity` (`id`, `created_at`, `updated_at`, `version`), `NUMERIC(19,2)` currency amounts (`NUMERIC(19,6)` for `exchange_rates`), and `ON DELETE RESTRICT ON UPDATE RESTRICT` foreign keys.
 
-### 3.4. PostgreSQL 16 (Primary Relational Database)
+### 3.5. Redis 7 (`redis:7-alpine`)
+* **Implementation Status:** Implemented in `docker-compose.yml` (`redis`) and `src/backend/`.
+* **Configuration:** `redis:7-alpine`, internal port `6379`, `--appendonly yes --maxmemory-policy noeviction`, persisted to `demo_redis_data`, `2s` Spring Data Redis command/connect timeout.
+* **Runtime Responsibilities:**
+  1. **JWT Denylist (`TokenBlacklist`):** Stores revoked JWT `jti` keys (`auth:deny:access:{jti}`) until token expiry; `JwtAuthenticationFilter` **fails closed (`503 AUTH_SERVICE_UNAVAILABLE`)** if Redis cannot be reached.
+  2. **Atomic AI Daily Rate Limit (`AiRateLimiter`):** Executes atomic Lua `INCR` + `EXPIRE 86400` on `ai:rate:{userId}:{yyyy-MM-dd}` enforcing configurable `AI_DAILY_LIMIT` (default `5`/day in user timezone); **fails closed (`503 AI_RATE_LIMIT_UNAVAILABLE`)** if Redis is unreachable and returns `429 AI_RATE_LIMIT_EXCEEDED` once exhausted.
 
-* **Implementation Status:** Implemented in `docker-compose.yml` and `src/backend/src/main/resources/db/migration/`.
-* **Container & Connection Configuration:**
-  * **Docker Image:** `postgres:16-alpine` (container `finsync-postgres`, port `5432`, backed by persistent volume `postgres_data:/var/lib/postgresql/data`).
-  * **Healthcheck:** `pg_isready -U ${DB_USERNAME:-postgres} -d finsync` (`interval: 10s`, `timeout: 5s`, `retries: 5`), gating `backend` startup via `condition: service_healthy`.
-  * **JDBC Driver:** `org.postgresql.Driver`.
-* **Schema Evolution via Flyway Migrations (`V1` – `V7`):**
-  * `V1__database_design_v1.sql`: Bootstraps core tables (`users`, `categories`, `personal_wallets`, `personal_transactions`).
-  * `V2__create_wallet_transfers.sql`: Creates `wallet_transfers` with `CHECK (amount > 0)` and `CHECK (from_wallet_id <> to_wallet_id)`.
-  * `V3__add_user_password_hash.sql`: Adds `password_hash` to `users`.
-  * `V4__add_personal_transaction_support.sql`: Seeds default income/expense categories and adds personal transaction & receipt attachment support (`transaction_attachments`).
-  * `V5__enforce_transfer_idempotency.sql`: Adds unique index `uq_wallet_transfers_request_id` for database-level idempotency enforcement.
-  * `V6__create_budgets_and_notifications.sql`: Creates `budgets` (weekly/monthly caps with partial unique index `uq_budgets_active_scope` for active records) and `notifications` (80%/100% threshold alerts).
-  * `V7__create_groups_and_invitations.sql`: Creates `groups`, `group_members` (`OWNER`/`MEMBER`), invitations, and group wallets.
-* **ACID & Financial Integrity Safeguards:**
-  * Exact decimal storage (`NUMERIC(19,2)`) preventing floating-point rounding anomalies.
-  * `TIMESTAMPTZ` normalized to `UTC` for audit timestamps and `DATE` for account-timezone business dates.
-  * `BIGSERIAL` primary keys, `ON DELETE RESTRICT ON UPDATE RESTRICT` foreign keys protecting financial history from accidental cascading deletes, and `version BIGINT` columns for JPA **Optimistic Locking** (`@Version`).
+### 3.6. Receipt & Attachment Metadata Handling
+* **Implementation Status:** Relational metadata persistence in `V5` (`transaction_attachments`) via `PersonalTransactionServiceImpl`.
+* **Architecture Note:** Earlier PA4 drafts proposed local binary disk storage (`FileSystemReceiptStorage`) or external AWS S3 / Cloudinary buckets. In final `main` (`10a26af`), attachment operations (`POST /api/v1/transactions/{id}/attachments`, `DELETE /api/v1/transactions/{id}/attachments/{attachmentId}`) store validated metadata (`storage_key`, `original_name`, `content_type`, `size_bytes`, `sort_order`) inside PostgreSQL without coupling any cloud storage SDK dependency.
 
----
-
-### 3.5. Redis 7 (In-Memory Cache & Security Denylist)
-
-* **Implementation Status:** Target Architecture (specified in `PA/PA4/PA4_Task_Assignment.md` and `PA/PA4/report.md` Sections B.2, C.1, C.2, D; not yet wired into `docker-compose.yml` or `pom.xml` on the current branch).
-* **Target Configuration:**
-  * **Version & Image:** **`redis:7-alpine`**, listening on internal port **`6379/tcp`** within the isolated Docker bridge network `finsync-network` (not exposed publicly).
-  * **Persistence & Eviction Policy:** Configured with `--appendonly yes` (AOF persistence across restarts) and `--maxmemory-policy noeviction` so security denylist entries are **never evicted** under memory pressure.
-* **Architectural Roles in FinSync:**
-  1. **Immediate JWT Revocation (Token Blacklist):** Upon user logout, password change, or admin account lock, the token's `jti` claim is written to Redis under key `auth:deny:access:{jti}` with a `TTL` matching the token's remaining lifetime.
-  2. **Fail-Closed Security Enforcement:** During request filtering (`JwtAuthenticationFilter`), if Redis is unreachable or exceeds its timeout (~2s), protected endpoints fail closed with HTTP `503 Service Unavailable` rather than bypassing revocation checks.
-  3. **Caching & Rate Limiting:** Stores short-lived rate-limiting counters (e.g., login throttling, AI request quotas) and caches read-heavy reference data such as default categories.
-
----
-
-### 3.6. Cloud Storage & Receipt Attachment Storage
-
-* **Implementation Status:** **Hybrid Evolutionary Architecture** — Private local filesystem storage (`FileSystemReceiptStorage`) is implemented in `src/backend/`, designed to transition cleanly to **Cloud Object Storage (AWS S3 / Cloudinary)** for multi-instance production deployments.
-* **Implemented Baseline (Private Backend Storage):**
-  * **Metadata vs. Binary Separation:** PostgreSQL (`transaction_attachments`) stores only attachment metadata (`storage_key`, `original_name`, `content_type`, `size_bytes`, `sort_order`), keeping large binary BLOBs out of the database.
-  * **Physical Storage (`FileSystemReceiptStorage.java`):** Persists files under `ATTACHMENT_STORAGE_PATH` (`/var/lib/finsync/attachments` inside Docker, backed by the named volume `backend_receipts`). Enforces strict POSIX permissions (`rwx------` on directories, `rw-------` on files), rejects symbolic links (`LinkOption.NOFOLLOW_LINKS`), and validates canonical paths against Path Traversal (`resolved.startsWith(root)`). Multipart limits are capped at `10MB` per file (`11MB` per request).
-  * **Scoped Access Tokens (`ReceiptAccessTokenService.java`):** Generates short-lived tokens (300-second TTL) signed with **`HmacSHA256`** bound to `(userId, transactionId, attachmentId)` and verified in constant time (`MessageDigest.isEqual`) via header `X-Receipt-Access-Token`.
-* **Target Cloud Object Storage (AWS S3 / S3-Compatible / Cloudinary):**
-  * **Scaling Rationale:** Local Docker volumes do not scale across horizontally replicated backend instances. Using the existing `storage_key` abstraction, binary storage migrates seamlessly to **AWS S3** (or S3-compatible object storage / **Cloudinary**).
-  * **Target Flow:** Supports server-side encryption (SSE-S3 / KMS), strict MIME allowlisting (`image/jpeg`, `image/png`, `application/pdf`), and short-lived **Presigned URLs** for receipt attachments and user profile avatars.
-
----
-
-### 3.7. Gemini LLM & AI Microservice (Intelligent Financial Advisor)
-
-* **Implementation Status:** Internal **AI Microservice (FastAPI)** scaffold is implemented in `src/ai-service/`; live **Google Gemini LLM API** invocation is Target Architecture (currently `main.py` returns deterministic `source="BASIC"` responses as a safe baseline/fallback).
-* **Implemented AI Microservice (`src/ai-service/`):**
-  * **Runtime & Dependencies:** Python `>=3.10`, **FastAPI `>=0.111.0`**, **Uvicorn (`[standard]>=0.30.0`)**, and **Pydantic `>=2.7.0`** (`pytest >= 8.0.0`, `httpx >= 0.27.0` for testing).
-  * **Container & Isolation:** Container `finsync-ai-service` on port `8001` inside `finsync-network`.
-  * **Internal Service Contract:** Exposes `GET /health` and `POST /api/v1/analyze`, protected by internal shared-secret header `X-Service-Key` (`FINSYNC_SERVICE_KEY`). Mobile and web clients **never** call the AI service or Gemini API directly; all requests are brokered by the Spring Boot backend.
-* **Target Google Gemini LLM Integration:**
-  * **Model Selection:** **Google Gemini 1.5 Flash** (low-latency categorization and monthly summaries) and **Gemini 1.5 Pro** (deep anomaly detection and personalized budget optimization).
-  * **Privacy-Preserving Data Boundary:** Before crossing from Spring Boot to `ai-service` and Gemini API, payloads strip all direct PII (emails, names, phone numbers), raw user notes, and receipt images—transmitting only **de-identified financial aggregates** (category totals, currency code, budget utilization ratios, and month-over-month deltas).
-  * **Timeout & Graceful Degradation:** Enforces strict outbound HTTP timeouts; if Gemini API returns errors, hits rate/quota limits, or times out, the service degrades gracefully to its local rule-based baseline (`source="BASIC"`).
+### 3.7. Python FastAPI AI Microservice & LLM Providers (`src/ai-service/`)
+* **Implementation Status:** Implemented end-to-end under `src/ai-service/` (service version `0.2.0`) and wired into `docker-compose.yml` (`ai-service`) + Spring Boot (`HttpAiAdvisoryClient`, `AiAdvisoryServiceImpl`).
+* **Microservice Stack (`pyproject.toml`, `Dockerfile`):** Python `>=3.10` (`python:3.12-slim`), **FastAPI `>=0.111.0`**, **Uvicorn `[standard]>=0.30.0`**, **Pydantic `>=2.7.0`**, **`httpx >=0.27.0`**, non-root `appuser` (`10001`), listening on port `8001` (`GET /health`, `POST /api/v1/advisory/analyze`).
+* **Security & Privacy Boundary (`BR-AI-03`):**
+  * Spring Boot authenticates internal requests using header `X-Internal-Token` loaded from `/run/finsync/AI_SERVICE_TOKEN` (generated by `init-secrets`) or `${AI_SERVICE_TOKEN}`.
+  * `AiAdvisoryEngine` strips all PII, notes, member names, and UUIDs—converting categories and goals into opaque aliases (`CAT_1`, `GOAL_1`, ...) before sending `AnonymizedPayload`.
+* **Provider & Deterministic Fallback (`BR-AI-05`):** Supports **Google Gemini API (`GEMINI_MODEL=gemini-2.5-flash`)** and optional **OpenAI-compatible providers (`FINSYNC_AI_PROVIDER_URL`, `FINSYNC_AI_MODEL=gpt-4o-mini`)** over outbound HTTPS (`httpx`). `HttpAiAdvisoryClient` enforces a `30s` timeout and `1` retry; on provider unavailability, timeout, or schema/income-cap validation failure, `AiAdvisoryServiceImpl` persists deterministic rule-based insights (`source = BASIC`).
 
 ---
 
 ## 4. Packaging, Orchestration, and Engineering Tooling
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-| Concern | Tool / Standard | Verified Configuration |
+| Concern | Tool / Standard | Verified Configuration (`main` `10a26af`) |
 | :--- | :--- | :--- |
-| **Containerization** | Docker & Docker Compose v2 | `docker-compose.yml` orchestrates `postgres`, `backend`, and `ai-service` on bridge network `finsync-network` with persistent volumes `postgres_data` and `backend_receipts`. |
-| **Backend Build** | Apache Maven `3.9.9` | Multi-stage `Dockerfile` separates JDK 21 compilation from the `eclipse-temurin:21-jre-jammy` runtime image to minimize attack surface and image size. |
-| **Mobile Build** | Gradle `8.9` (Kotlin DSL) | Centralized `build.gradle.kts` and `gradle.properties` supporting `API_BASE_URL` overrides between Emulator (`10.0.2.2`) and physical LAN devices. |
-| **API Documentation** | SpringDoc OpenAPI `2.6.0` | Auto-generates OpenAPI v3 JSON (`/api/v3/api-docs`) and Swagger UI (`/api/swagger-ui.html`). |
-| **Secrets Management** | Environment Variables (`.env`) | Sensitive credentials (`JWT_SECRET`, `DB_PASSWORD`, `FINSYNC_SERVICE_KEY`, `GEMINI_API_KEY`) are injected exclusively via runtime environment variables and excluded from Git. |
-| **Specification & QA** | Spec Kit (SDD), Testcontainers, JUnit, Pytest | OpenAPI contracts (`specs/`), real-PostgreSQL Testcontainers suites, FastAPI unit tests, and Postman E2E collections. |
+| **Containerization** | Docker & Docker Compose v2 | `docker-compose.yml` orchestrates 5 services (`init-secrets`, `postgres`, `redis`, `backend`, `ai-service`) with volumes `demo_secrets`, `demo_postgres_data`, `demo_redis_data`. |
+| **Backend Build** | Apache Maven `3.9.9` | Multi-stage `src/backend/Dockerfile` (`maven:3.9.9-eclipse-temurin-21-alpine` $\rightarrow$ `eclipse-temurin:21-jre-alpine`). |
+| **Mobile Build** | Gradle `9.6.0` / AGP `9.4.1` | `src/mobile/gradle/libs.versions.toml` + `app/build.gradle.kts` (`compileSdk 37`, `minSdk 26`). |
+| **Admin Web Tooling** | Vite `^7.3.0` / Playwright `^1.58.0` | `npm run build` (`tsc --noEmit && vite build`), `npm run test:e2e` (`src/admin-web/`). |
+| **API Documentation** | SpringDoc OpenAPI `3.0.2` | Exposes `/v3/api-docs` and `/swagger-ui.html` via `OpenApiConfig` (`bearerAuth` scheme). |
+| **Secrets Management** | `init-secrets` + `.env` | Generates random `DB_PASSWORD`, `JWT_SECRET`, and `AI_SERVICE_TOKEN` under `/run/finsync/*` (`chmod 400`, UID `10001`), plus env vars `GEMINI_API_KEY`, `FINSYNC_BOOTSTRAP_ADMIN_*`. |
+| **Spec Kit & Testing** | Spec Kit (`specs/001..003`), JUnit 5, Pytest, Playwright | 24 backend test classes (`mvn test`), Pytest AI service tests, Android JVM/instrumentation tests, and Playwright E2E tests. |
 
 ---
 
-## 5. Documentation-to-Code Synchronization Audit Matrix
+## 5. PA4-to-PA5 Synchronization Audit Matrix
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-The table below tracks discrepancies observed between earlier PA4 draft notes and the verified repository codebase so all team deliverables remain synchronized:
+The matrix below closes every discrepancy tracked in earlier PA4 draft notes against final `main` (`10a26af`):
 
-| Technology | Earlier PA4 Draft Reference | Verified Codebase Reality | Synchronization Action |
+| Technology | Earlier PA4 Draft Reference | Consolidated PA5 Codebase (`main` `10a26af`) | Resolution Applied |
 | :--- | :--- | :--- | :--- |
-| **Spring Boot** | `PA/PA4/report.md` Section C.2 referenced `4.1.1` | `src/backend/pom.xml` pins **`3.3.6`** (Spring Boot 3) | Standardize all PA4 architecture sections on **Spring Boot 3.3.6**. |
-| **Android Compose** | `PA/PA4/report.md` Section B.2 listed SDK 34 / Compose 1.6 | `app/build.gradle.kts` uses **`compileSdk 35`**, Compose BOM **`2024.09.00`**, Kotlin **`1.9.24`** | Align PA4 tables with `app/build.gradle.kts` (`SDK 35`, BOM `2024.09.00`). |
-| **React Web & Redis 7** | Listed in system overview & PA4 task breakdown | No `src/admin-web` directory or `redis` service in `docker-compose.yml` on this branch | Explicitly label as **Target Architecture / Planned Extension** until merged. |
-| **Cloud Storage & Gemini LLM** | Listed in C4 Level 1 Context & Tech Stack | Implemented via `FileSystemReceiptStorage` (local volume) and FastAPI `source="BASIC"` | Document the clean abstraction (`storage_key`, `ai-service` boundary) enabling zero-schema-change migration to **S3/Cloudinary** and **Gemini API**. |
+| **Spring Boot & OpenAPI** | Draft Tech Stack cited `3.3.6` & `2.6.0`; `report.md` B.2 cited `3.3.x`; C.2 cited `4.1.1`. | `pom.xml` pins **Spring Boot `4.1.1`** & **SpringDoc `3.0.2`** with **Nimbus JOSE** (`oauth2-jose`, no JJWT). | Standardized all documentation on **Spring Boot `4.1.1`** & **SpringDoc `3.0.2`**. |
+| **Android Mobile** | Draft cited SDK `34`/`35`, Compose `1.6` / BOM `2024.09.00`, Kotlin `1.9.24`, plus `bank/` listener. | `libs.versions.toml` pins **Kotlin `2.2.10`**, **AGP `9.4.1`**, **Compose BOM `2026.02.01`**, **Retrofit `2.11.0`**, **`compileSdk 37`**; `bank/` removed (`b17c7bb`). | Updated mobile stack versions, added `ServerPersonal`/`ServerReportEntry`/`AiAdvisorScreen`, removed `bank/`. |
+| **Admin Web Portal** | Draft cited Target React `18`, TailwindCSS `3`, Axios. | **Implemented** (`src/admin-web/`): **React `19.2.0`**, **TypeScript `~5.9.3`**, **Vite `^7.3.0`**, custom `styles.css`, native `fetch`, **Playwright `^1.58.0`**. | Documented as **Implemented** with actual Vite/fetch/Playwright stack. |
+| **Redis 7 & Rate Limiting** | Draft Tech Stack marked Redis `Target`. | **Implemented** in `docker-compose.yml` (`redis:7-alpine`), `TokenBlacklist`, and `AiRateLimiter` (Lua quota). | Documented as **Implemented** across JWT revocation & fail-closed AI rate limiting. |
+| **Flyway Migrations** | Build 2 covered `V1`–`V3` (`11` tables); old draft cited `V1`–`V7`. | **Implemented** **`V1`–`V10` (`23` relational tables)** including `password_reset_tokens`, personal wallets/txns, budgets/savings, notifications, admin audit logs, `ai_analyses`, and `exchange_rates`. | Updated all schema references to `V1`–`V10` (`23` tables). |
+| **AI Microservice & Storage** | AI marked stub (`1.5 Flash` Target); attachments cited `FileSystemReceiptStorage`/AWS S3; auth cited Google OAuth2. | **Implemented** **FastAPI `0.2.0`** (`POST /api/v1/advisory/analyze`) + **Gemini `gemini-2.5-flash`** / OpenAI-compatible + `BASIC` fallback; attachments store DB metadata only; no Google OAuth2 or S3 SDK in `main`. | Updated C4 L1/L2/L3 & Deployment diagrams to match actual boundaries 100%. |

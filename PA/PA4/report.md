@@ -2,11 +2,11 @@
 # Software Architecture Document & Spec Kit Implementation (Build 2)
 
 **Course:** CS300 - CSC13002 - Introduction to Software Engineering  
-**Assignment:** Project Assignment 4 (PA4-2026) — Sprint 4  
+**Assignment:** Project Assignment 4 (PA4-2026) — Sprint 4 *(Parts A–D synchronized with PA5 `main` `10a26af` per Task `PA5-08`)*  
 **Group:** Group 04  
 **Project:** FinSync — Personal Finance & Group Expense Manager with AI Advisor  
-**Sprint 4 period:** `2026-11-17 to 2026-12-06`  
-**Submission Repository Branch:** `documentation`  
+**Sprint 4 period:** `2026-11-17 to 2026-12-06` *(PA5 consolidation: `2026-12-25`)*  
+**Documentation Branch:** `documentation` *(Reference implementation on `main` `10a26af`; see [PA5 Changes.md](../PA5/Changes.md))*  
 
 ---
 
@@ -14,9 +14,9 @@
 > *Performed by: Pham Dinh Tieu Long (24120087) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Pham Dinh Tieu Long (24120087)*
 
 - [Team Members & Role Allocations](#team-members--role-allocations)
-- [Part A — Revised Use-Case Specification (Second Submission)](#part-a--revised-use-case-specification-second-submission)
+- [Part A — Revised Use-Case Specification (Second Submission & PA5 Sync)](#part-a--revised-use-case-specification-second-submission--pa5-sync)
   - [A.1. Overview and Changes Summary](#a1-overview-and-changes-summary)
-  - [A.2. Summary of Revised Use Cases](#a2-summary-of-revised-use-cases)
+  - [A.2. Summary of Revised Use Cases (PA4 Baseline + PA5 Consolidated Delta)](#a2-summary-of-revised-use-cases-pa4-baseline--pa5-consolidated-delta)
   - [A.3. Traceability to Changes.md](#a3-traceability-to-changesmd)
 - [Part B — Software Architecture: System Context & Tech Stack](#part-b--software-architecture-system-context--tech-stack)
   - [B.1. Architectural Goals and Constraints (RUP SAD Section 1 & 2)](#b1-architectural-goals-and-constraints-rup-sad-section-1--2)
@@ -28,7 +28,7 @@
   - [C.2. Container Catalog, Responsibilities, and Communication Protocols](#c2-container-catalog-responsibilities-and-communication-protocols)
   - [C.3. C4 Model Level 3 — Backend Component Diagram (Spring Boot Server)](#c3-c4-model-level-3--backend-component-diagram-spring-boot-server)
   - [C.4. Backend Component Catalog and Internal Interplay](#c4-backend-component-catalog-and-internal-interplay)
-  - [C.5. C4 Model Level 3 — Frontend Component Diagram (Android Jetpack Compose)](#c5-c4-model-level-3--frontend-component-diagram-android-jetpack-compose)
+  - [C.5. C4 Model Level 3 — Frontend Component Diagrams (Android Mobile & Admin Web)](#c5-c4-model-level-3--frontend-component-diagrams-android-mobile--admin-web)
   - [C.6. Frontend Component Catalog and UI State Management](#c6-frontend-component-catalog-and-ui-state-management)
   - [C.7. Code-to-Architecture Conformance Audit (Zero-Penalty Guarantee)](#c7-code-to-architecture-conformance-audit-zero-penalty-guarantee)
 - [Part D — Infrastructure Deployment Diagram](#part-d--infrastructure-deployment-diagram)
@@ -77,36 +77,35 @@ All 5 team members participate as Full-Stack Software Engineers. The core respon
 
 ---
 
-## Part A — Revised Use-Case Specification (Second Submission)
-> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Ngo Thai Hoa (24120051)*
+## Part A — Revised Use-Case Specification (Second Submission & PA5 Sync)
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
 **Section Weight:** 5 points.  
-**Mandatory Requirement:** A standalone [Changes.md](Changes.md) document must be submitted at the repository root detailing all modifications compared to the PA3 baseline.
+**Mandatory Requirement:** Standalone [PA4 Changes.md](Changes.md) and [PA5 Changes.md](../PA5/Changes.md) documents record all modifications from PA3 $\rightarrow$ PA4 $\rightarrow$ PA5.
 
 ### A.1. Overview and Changes Summary
 > *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Ngo Thai Hoa (24120051)*
 
-In this second submission of the Use-Case Specification, the team refined the system use case catalog to address feedback provided by the Teaching Assistant (TA) on PA3 and to align functional specifications with the 2 newly implemented functional groups in Sprint 4.
+As documented in [Changes.md](Changes.md) Section 1, no formal Teaching Assistant (TA) feedback was received on PA3 prior to Sprint 4. All revisions below are proactive team-initiated refinements aligning PA3 use-case specifications first with Sprint 4 Build 2 (`TI-01`–`TI-13` on `feat/pa4-group-expense-debt`) and subsequently with the final consolidated **PA5 Build 3 codebase on `main` (`10a26af`)** (see [PA5 Changes.md](../PA5/Changes.md) Section 5).
 
-<!-- TODO: [Hoa] Insert summary of TA feedback received on PA3 Use Cases and describe high-level changes made. -->
+### A.2. Summary of Revised Use Cases (PA4 Baseline + PA5 Consolidated Delta)
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-### A.2. Summary of Revised Use Cases
-> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Ngo Thai Hoa (24120051)*
-
-| Use Case ID | Use Case Name | Flow Revisions & Refinements | Rationale & Code Alignment |
+| Use Case ID | Use Case Name | Flow Revisions & Scope Alignments (PA4 $\rightarrow$ PA5 `main` `10a26af`) | Rationale & Code Alignment |
 | :---: | :--- | :--- | :--- |
-| `UC-ACC-01` | Register & Authenticate User | Enhanced password validation rules; added OAuth2 Google exception flows. | Aligned with Spring Security 6 & BCrypt. |
-| `UC-ACC-02` | View & Update User Profile | Added avatar presigned URL flow; documented immutable email constraint. | Verified in PostgreSQL `users` table. |
-| `UC-CLI-01` | <!-- TODO: [Hoa] UC Name --> | <!-- TODO: [Hoa] Revisions --> | <!-- TODO: [Hoa] Rationale --> |
-| `UC-CLI-02` | <!-- TODO: [Hoa] UC Name --> | <!-- TODO: [Hoa] Revisions --> | <!-- TODO: [Hoa] Rationale --> |
-| `UC-CLI-03` | <!-- TODO: [Hoa] UC Name --> | <!-- TODO: [Hoa] Revisions --> | <!-- TODO: [Hoa] Rationale --> |
+| `UC-ACC-01` | Register & Authenticate User | Password validation aligned with BCrypt(12); Google OAuth2 social flow removed from runtime; added multi-session revoke (`/sessions`, `/logout-all`), `ADMIN_WEB` role gate (`403 ADMIN_REQUIRED`), and one-time token password recovery (`/password/forgot`, `/password/reset`). | Aligned with `AuthController`, `AccountServiceImpl`, `SecurityConfig`, and `V4` `password_reset_tokens`. |
+| `UC-ACC-02` | View & Update User Profile | Extended `PATCH /api/v1/users/me` with `defaultCurrency` (`VND`/`USD`), IANA `timeZone`, `avatarKey`, and optimistic `@Version` check (`409`); deferred external S3 presigned URLs (custom avatars remain local device preferences via `LocalProfileStore`). | Verified in PostgreSQL `users` table and `UserController`. |
+| `UC-ADM-01`–`04` | Admin Portal Governance & Taxonomies | Implemented full RBAC React + TypeScript Admin Web portal (`ADMIN_WEB`, live `SessionValidator`), lock/unlock with instant session revocation + immutable `AdminAuditLog`, default category CRUD + archive/restore, and **PA5 `V10` (`UC-ADM-04 AF-03`)** append-only `USD/VND` reference exchange rates. | Implemented in `AdminController`, `ExchangeRateController`, `src/admin-web/` (`Overview`, `Users`, `Categories`, `ExchangeRates`). |
+| `UC-CLI-01`–`09`, `UC-DL-02`, `12`–`14` | Personal Wallets, Transactions, Budgets, Goals & Reports | Connected full-stack personal bookkeeping (`CASH`/`BANK`/`CREDIT_CARD`/`E_WALLET`), currency-segregated `VND`/`USD` net worth, idempotent transfers, 7s soft-delete Undo, `GROUP_MOVEMENT` link preventing double counting, Mon–Sun / 1st–end budgets with synchronous 80%/100% alerts (`UC-DL-14` without `@Scheduled` cron), §4.5 savings reserve guardrails, MoM analytics, and zero-dependency `.pdf`/`.xlsx` exports. Attachments persist metadata (`V5` `transaction_attachments`) without S3 buckets; obsolete Android `bank/` capture removed (`b17c7bb`). | Implemented across `WalletController`, `WalletTransferController`, `PersonalTransactionController`, `BudgetController`, `SavingsGoalController`, `NotificationController`, `ReportController`, `ServerPersonal`, `ServerReportEntry`. |
+| `UC-CLI-10`–`12`, `UC-DL-05`–`08` | Groups, Funds, Splits & Debt Settlements | Delivered in PA4 Build 2 (`TI-01`–`TI-05`) and retained on `main`: 4-mode largest-remainder minor-unit split, $O(V \log V)$ greedy two-heap simplification, immediate `CONFIRMED` settlements, append-only immutability, **plus PA5 additions** (`/expenses/{expenseId}/remind` daily dedup reminder, `SETTLEMENT_RECORDED` alerts, and group report summary/export). | Implemented in `GroupController`, `GroupFundController`, `GroupExpenseController`, `DebtSettlementController`, `ExpenseSplitCalculator`, `DebtSimplificationEngine`. |
+| `UC-AI-01`–`06` | AI Financial Advisor | Implemented PII-stripped `CAT_*`/`GOAL_*` bridge (`BR-AI-03`) via FastAPI (`:8001`), fail-closed Redis Lua daily limit (`5`/day), Gemini `gemini-2.5-flash` / OpenAI-compatible provider with deterministic `BASIC` fallback, 2-phase DB persistence (`V9` `ai_analyses`), and selective idempotent `MONTHLY` budget apply (`422 OVER_INCOME_CONFIRMATION_REQUIRED`). `UC-AI-02` runs on demand (`POST /api/v1/ai/analyses`), not as a `@Scheduled` cron. | Implemented in `AiAdvisoryController`, `AiAdvisoryServiceImpl`, `HttpAiAdvisoryClient`, `AiAdvisoryEngine`, `AiRateLimiter`, `src/ai-service/`, and `AiAdvisorScreen.kt`. |
 
 ### A.3. Traceability to Changes.md
-> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Ngo Thai Hoa (24120051)*
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-All specific line-by-line and section-by-section modifications are cataloged in [Changes.md](Changes.md) under:
-* **Section 1: Revisions Driven by TA Feedback** (Items `FB-01` to `FB-04`).
-* **Section 2: Team-Initiated Scope Enhancements** (Items `TI-01` to `TI-05`).
+All specific revisions and PA4 $\rightarrow$ PA5 deltas are cataloged in:
+* **[PA4 Changes.md](Changes.md) — Section 1 & Section 2:** Confirms zero PA3 TA feedback received (`Section 1`) and documents PA4 Build 2 enhancements (`TI-01`–`TI-13`).
+* **[PA5 Changes.md](../PA5/Changes.md) — Sections 1–6:** Documents every PA4 $\rightarrow$ PA5 delta (PA4 audit closure, upgraded Tech Stack, C4 Levels 1–3 & Deployment diagrams covering `+10` controllers and `+12` tables via `V4`–`V10`, and finalized Use Case traceability).
 
 ---
 
@@ -114,458 +113,409 @@ All specific line-by-line and section-by-section modifications are cataloged in 
 > *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
 **Section Weight:** 20 points.  
-**Reference Document:** Incorporates guidelines from the RUP Software Architecture Document (`rup_sad.docx`).
+**Reference Document:** Incorporates guidelines from the RUP Software Architecture Document (`rup_sad.docx`), synchronized with [tech-stack-specification.md](tech-stack-specification.md) and [c4-level1-system-context.md](c4-level1-system-context.md).
 
 ### B.1. Architectural Goals and Constraints (RUP SAD Section 1 & 2)
 > *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-FinSync architecture is guided by the following key architectural goals and constraints extracted from the Vision Document:
-1. **Security & Privacy Isolation:** Non-custodial ledger design; JWT authentication with Redis blacklist; passwords hashed with BCrypt (cost factor 10); encrypted local storage on mobile devices (Android EncryptedSharedPreferences).
-2. **ACID Financial Integrity:** Multi-wallet balances, transactional ledgers, and shared group expense splits must enforce strict transactional consistency (`@Transactional` in Spring Data JPA) in PostgreSQL 16.
-3. **Platform Availability & Dual Client Runtime:** Native Android mobile client for end users (Jetpack Compose); React TypeScript web dashboard for administrative governance.
-4. **Resilient AI Ingestion:** Asynchronous timeout and fallback handling when communicating with Google Gemini LLM API (graceful degradation when quota or network fails).
+FinSync architecture is guided by the following key architectural goals and constraints verified against `main` (`10a26af`):
+1. **Security & Privacy Isolation:** Non-custodial ledger design; stateless HMAC-SHA256 JWT (`Nimbus JOSE`) verified against PostgreSQL `auth_sessions` and Redis `jti` denylist (`TokenBlacklist`, fail-closed `503`); passwords hashed with `BCryptPasswordEncoder(12)`; in-memory session storage on Mobile (`AuthSessionStore`) and Admin Web (`AdminApi`), with live Postgres `ROLE_ADMIN` enforcement.
+2. **ACID Financial Integrity & Concurrency Control:** Multi-wallet balances, currency-segregated `VND`/`USD` totals, §4.5 savings reserve guardrails, and shared group splits enforce deterministic top-down `PESSIMISTIC_WRITE` lock ordering (`groups -> users -> personal_wallets -> savings_goals`), `requestId` SHA-256 idempotency, and `NUMERIC(19,2)` precision in PostgreSQL 16.
+3. **Dual Client Runtime:** Native Android client (`Kotlin 2.2.10` / `Jetpack Compose` / `Retrofit 2.11.0` + `AccountHttp`) for personal and group users, paired with a React + TypeScript Admin Web SPA (`src/admin-web/`) for platform administrators.
+4. **Resilient, Privacy-Preserving AI Integration:** All PII, notes, and raw UUIDs are stripped (`CAT_*`/`GOAL_*` aliases only) before Spring Boot calls `ai-service:8001` (`30s` timeout + `1` retry) outside DB transactions; timeouts, missing keys, or invalid LLM payloads fall back deterministically to `source = BASIC`.
 
 ### B.2. Comprehensive System Technical Stack
 > *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-The following table documents 100% of the active technologies powering FinSync, cross-verified against `pom.xml`, `build.gradle.kts`, and `package.json`:
+The following table documents **100% of active verified technologies** powering FinSync on `main` (`10a26af`), cross-checked against `src/backend/pom.xml`, `src/mobile/gradle/libs.versions.toml`, `src/mobile/app/build.gradle.kts`, `src/admin-web/package.json`, `src/ai-service/pyproject.toml`, and `docker-compose.yml` (detailed specs in [tech-stack-specification.md](tech-stack-specification.md)):
 
-| Layer / Subsystem | Technology & Version | Purpose in FinSync | Architectural Selection Rationale |
+| Layer / Subsystem | Technology & Verified Version | Purpose in FinSync | Architectural Selection Rationale |
 | :--- | :--- | :--- | :--- |
-| **Mobile Client** | Android SDK 34 / Jetpack Compose 1.6 / Kotlin 1.9 | Primary end-user client | Modern declarative UI, reactive StateFlow integration, seamless offline capability. |
-| **Admin Web Client**| React 18 / TypeScript 5 / TailwindCSS 3 | System administration portal | Fast single-page application (SPA) rendering, robust static type safety for management tables. |
-| **Backend Framework**| Java 21 LTS / Spring Boot 3.3.x | Enterprise REST API server | High-throughput virtual threads (Project Loom), robust dependency injection, mature security ecosystem. |
-| **Data Persistence** | PostgreSQL 16 / Flyway Migration 10 | Primary relational database | Strong ACID compliance, rich decimal precision (`NUMERIC(15,2)`), automated versioned schema migrations. |
-| **Cache & Session**  | Redis 7.2 (Alpine) | Fast in-memory cache & blacklist | Sub-millisecond JWT blacklist checking (`jti`), distributed session tokens, rate limiting. |
-| **Authentication**   | Spring Security 6 / JJWT 0.12.x / Google OAuth2 | Identity and access management | Stateless Bearer token verification, role-based access control (`ROLE_USER`, `ROLE_ADMIN`). |
-| **AI Engine**        | Google Gemini 1.5 Flash / Pro API | Automated financial advisory | High-speed semantic financial classification, anomaly detection, personalized budget optimization. |
-| **DevOps & Container**| Docker Engine 26 / Docker Compose v2 | Local & deployment orchestration | Reproducible multi-container isolation across development, testing, and production environments. |
+| **Mobile Client** | Android `compileSdk 37` (`minSdk 26`) / Jetpack Compose BOM `2026.02.01` / Kotlin `2.2.10` / AGP `9.4.1` / Gradle `9.6.0` / Retrofit `2.11.0` | Primary end-user Android application (`src/mobile/`) | Declarative Compose UI, reactive `StateFlow`, dual `Retrofit`/`AccountHttp` client transport, offline device group fallback (`FileGroupLedgerStore`). |
+| **Admin Web Client** | React `19.2.0` / TypeScript `~5.9.3` / Vite `^7.3.0` / Native `fetch` / Custom CSS / Playwright `^1.58.0` | System administration portal (`src/admin-web/`) | Fast Vite-bundled SPA with strict TypeScript DTOs, zero heavy CSS/HTTP runtime bloat, and Playwright E2E regression tests. |
+| **Backend Framework** | Java `21` LTS / Spring Boot `4.1.1` / Jackson 3 / Spring Mail / SpringDoc OpenAPI `3.0.2` | Enterprise REST API server (`src/backend/`) | Strong modularity (**17** controllers, **17** service APIs, **32** `service.impl` classes), declarative validation, zero-dependency PDF/XLSX export. |
+| **Data Persistence** | PostgreSQL `16` (`postgres:16-alpine`) / Flyway (`V1`–`V10`) | Primary relational database (**23** tables) | Full ACID compliance, `NUMERIC(19,2)` currency safety, `NUMERIC(19,6)` exchange rates, `JSONB` audit/AI snapshots, Hibernate `ddl-auto=validate`. |
+| **Cache & Rate Limit** | Redis `7` (`redis:7-alpine`, `--appendonly yes --maxmemory-policy noeviction`) | JWT denylist & AI daily rate limiter | Fail-closed sub-millisecond `jti` revocation checking (`TokenBlacklist`) and atomic Lua `5`/day quota enforcement (`AiRateLimiter`). |
+| **Authentication** | Spring Security + Nimbus JOSE (`spring-security-oauth2-jose`) / `BCryptPasswordEncoder(12)` | Identity & live RBAC governance | Stateless HMAC-SHA256 tokens checked against Postgres `auth_sessions` and `ROLE_USER`/`ROLE_ADMIN`; one-time token password reset. |
+| **AI Service & LLM** | Python `3.12-slim` / FastAPI `0.2.0` (`>=0.111.0`) / Uvicorn / Pydantic / `httpx` + Google Gemini (`gemini-2.5-flash`) / OpenAI-compatible (`gpt-4o-mini`) | Internal AI advisory microservice (`src/ai-service/`) | Isolates LLM API keys and HTTP retries (`:8001`), enforces `X-Internal-Token` and schema/income-cap grounding with `BASIC` fallback. |
+| **DevOps & Secrets** | Docker & Docker Compose v2 / `init-secrets` (`alpine:3.21`) / Eclipse Temurin `21-jre-alpine` | Containerized orchestration & bootstrap | One-shot `init-secrets` generates random `DB_PASSWORD`, `JWT_SECRET`, and `AI_SERVICE_TOKEN` into `/run/finsync/*` cleanly. |
 
 ### B.3. C4 Model Level 1 — System Context Diagram
 > *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Ngo Thai Hoa (24120051)*
 
+Standalone specification in [c4-level1-system-context.md](c4-level1-system-context.md) and Mermaid source in [c4-level1-system-context.mmd](../PA5/screenshots/c4/c4-level1-system-context.mmd).
+
 ```mermaid
-flowchart TD
-    subgraph Actors["Users & Stakeholders"]
-        User["Regular User<br/>[Personal finance tracking, expense splitting]"]
-        GroupOwner["Group Member / Owner<br/>[Creates shared groups, logs shared bills]"]
-        Admin["System Administrator<br/>[Monitors platform health, manages users]"]
+flowchart TB
+    subgraph Actors["Primary Users & Human Actors"]
+        User["Regular User<br/>[Person]<br/>Personal wallets, budgets,<br/>savings goals & AI insights"]
+        GroupOwner["Group Owner / Member<br/>[Person]<br/>Shared groups, 4-mode splits<br/>& simplified debt settlement"]
+        Admin["System Administrator<br/>[Person]<br/>Account moderation, categories,<br/>exchange rates & telemetry"]
     end
 
     subgraph SystemBoundary["FinSync System Boundary"]
-        FinSync["FinSync Financial Platform<br/>[Personal Finance, Shared Splitter, AI Advisor]"]
+        FinSync["FinSync Platform<br/>[Software System]<br/>Unified Personal Finance, Group Expense<br/>Splitter, Admin Portal & AI Financial Advisor"]
     end
 
-    subgraph ExternalSystems["External Systems & Third-Party APIs"]
-        GoogleAuth["Google Identity Service<br/>[OAuth2 Social Authentication]"]
-        BankIngest["Banking SMS / Webhook Gateway<br/>[Automated Transaction Extraction]"]
-        CloudStorage["Cloud Object Storage (S3 / Cloudinary)<br/>[User Avatars & Bill Attachment Storage]"]
-        GeminiAI["Google Gemini AI Platform<br/>[LLM Financial Analysis & Spending Insights]"]
+    subgraph ExternalSystems["External Systems & Optional Services"]
+        LLMProvider["External LLM Provider<br/>[External System]<br/>Google Gemini API (gemini-2.5-flash)<br/>or OpenAI-compatible REST endpoint"]
+        SMTPServer["SMTP Mail Server (Optional)<br/>[External System]<br/>Password-reset email delivery<br/>via JavaMailSender (no-op if unset)"]
     end
 
-    User -->|"Manages personal wallets, logs income/expense"| FinSync
-    GroupOwner -->|"Splits group expenses, settles peer debts"| FinSync
-    Admin -->|"Reviews system logs, manages registered accounts"| FinSync
+    User -->|"Wallets, txns, budgets & AI<br/>(HTTP/HTTPS REST JSON + JWT)"| FinSync
+    GroupOwner -->|"Group bills, fund & settlements<br/>(HTTP/HTTPS REST JSON + JWT)"| FinSync
+    Admin -->|"User lock, categories & FX rates<br/>(HTTPS REST JSON + ROLE_ADMIN)"| FinSync
 
-    FinSync -->|"Validates social OAuth tokens"| GoogleAuth
-    FinSync -->|"Parses banking notifications & alerts"| BankIngest
-    FinSync -->|"Uploads receipts & bill attachments"| CloudStorage
-    FinSync -->|"Sends anonymized transaction data for analysis"| GeminiAI
+    FinSync -->|"Sends CAT_*/GOAL_* aggregates<br/>(HTTPS JSON via FastAPI ai-service)"| LLMProvider
+    FinSync -.->|"Sends one-time reset tokens<br/>(SMTP when spring.mail.host set)"| SMTPServer
 ```
 
 ### B.4. System Context Architectural Rationale & Actor Narratives
 > *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Ngo Thai Hoa (24120051)*
 
-<!-- TODO: [Hoa] Provide written explanation of the C4 Level 1 diagram: actors, interactions, security boundaries, and external integration points. -->
+* **Actors & Functional Ownership:**
+  * **Regular User:** Interacts through the Android Jetpack Compose client to manage segregated `VND`/`USD` personal wallets, record/edit/undo personal transactions, execute idempotent internal wallet transfers, monitor `WEEKLY`/`MONTHLY` budgets (`80%`/`100%` alerts), track `ALLOCATE`/`RELEASE` savings reserves, download `.pdf`/`.xlsx` financial reports, and run/apply AI monthly spending analyses.
+  * **Group Owner / Member:** Collaborates via shared groups (`OWNER` / `MEMBER` / guest entries), manages group fund pools, splits shared bills across four exact allocation modes, sends daily debt reminders (`/remind`), and records external debt settlements against simplified transfer suggestions.
+  * **System Administrator:** Authenticates into the React + TypeScript Admin Web SPA (`clientType = ADMIN_WEB`, verified live against `ROLE_ADMIN`), reviews non-private platform telemetry, locks/unlocks accounts with immediate JWT/session revocation and mandatory audit reasons, curates system default categories, and publishes `USD/VND` reference exchange rates.
+* **System & Trust Boundaries:**
+  1. **Strict Non-Custodial Scope:** FinSync stores zero bank PINs, card PANs, or external banking API credentials; all external transfers happen offline/outside FinSync and are manually recorded (`ProductionHardeningApiTests`). Earlier draft integrations (Google OAuth2, Android bank-notification listeners removed in `b17c7bb`, and AWS S3 attachment buckets) are excluded from the verified runtime context so documented boundaries match `main` (`10a26af`) 100%.
+  2. **AI Privacy Boundary (`BR-AI-03`):** Outbound calls to **External LLM Providers** traverse Spring Boot (`HttpAiAdvisoryClient`) $\rightarrow$ FastAPI (`ai-service:8001` via `X-Internal-Token`) carrying only `CAT_*`/`GOAL_*` aggregates, never PII, notes, or attachment keys.
+  3. **Optional SMTP Boundary:** Password recovery dispatches via `JavaMailSender` only when `spring.mail.host` is configured; otherwise `SmtpPasswordResetNotifier` executes a redacted log-safe no-op.
 
 ---
 
 ## Part C — Software Architecture: Container and Component Diagrams
-> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Nguyen Phu Dat (24120038) | Edited by: Nguyen Le Duc Nhat (24120403)*
+> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Ngo Thai Hoa (24120051)*
 
 **Section Weight:** 25 points.  
-**Critical Mandate:** Architecture diagrams must reflect actual source code in `/src/`. Inconsistencies result in severe grading penalties.
+**Critical Mandate:** Architecture diagrams must reflect actual source code in `/src/`. This consolidated revision synchronizes all C4 Level 2 and Level 3 views directly with `main` (`10a26af`; see [PA5 Changes.md](../PA5/Changes.md)).
 
 ### C.1. C4 Model Level 2 — Container Diagram
-> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Nguyen Phu Dat (24120038) | Edited by: Nguyen Le Duc Nhat (24120403)*
+> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Nguyen Phu Dat (24120038) | Edited by: Ngo Thai Hoa (24120051)*
 
-The Container Diagram below reflects **100% of the active runtime containers** defined in `docker-compose.yml` and `src/` for Build 2. Planned PA5 subsystems (React Web Admin Portal and FastAPI/Gemini AI Advisory Service) are intentionally excluded from this diagram until implemented, ensuring strict code-to-architecture conformance.
+The Container Diagram below reflects **100% of active runtime containers and clients** on `main` (`10a26af`) across `docker-compose.yml`, `src/backend/`, `src/ai-service/`, `src/mobile/`, and `src/admin-web/` (Mermaid source: [c4-level2-containers.mmd](../PA5/screenshots/c4/c4-level2-containers.mmd)).
 
 ```mermaid
 flowchart TD
-    subgraph ClientTier["Client Tier (Android Device / Emulator)"]
-        AndroidApp["Android Mobile App<br/>[Kotlin / Jetpack Compose / Material 3]<br/>Auth, Group Expenses, Fund & Debt Settlement UI"]
+    subgraph ClientTier["Client Tier (Mobile & Web Browsers)"]
+        AndroidApp["Android Mobile App<br/>[Kotlin 2.2.10 / Jetpack Compose BOM 2026.02.01 / Retrofit 2.11.0]<br/>Auth, Personal Wallets/Txns, Budgets, Goals, Groups, Reports & AI Advisor"]
+        AdminWeb["Admin Web Portal (src/admin-web)<br/>[React 19.2.0 / TypeScript 5.9.3 / Vite 7.3.0 / fetch]<br/>Overview Telemetry, User Lock/Unlock, Categories & USD/VND Rates"]
     end
 
-    subgraph ComposeHost["Docker Compose Runtime (docker-compose.yml)"]
-        InitSecrets["Secret Bootstrap Container (init-secrets)<br/>[alpine:3.21 — One-shot]<br/>Generates DB_PASSWORD & JWT_SECRET into demo_secrets"]
+    subgraph ComposeHost["Docker Compose Runtime (docker-compose.yml — bridge network)"]
+        InitSecrets["Secret Bootstrap Container (init-secrets)<br/>[alpine:3.21 — One-shot]<br/>Provisions DB_PASSWORD, JWT_SECRET & AI_SERVICE_TOKEN"]
 
-        ApiServer["Spring Boot REST API Server (backend)<br/>[Java 21 / Spring Boot 4.1.1 / Spring Security]<br/>Auth, Group Expense, Split Engine, Debt Simplification"]
+        ApiServer["Spring Boot REST API Server (backend)<br/>[Java 21 / Spring Boot 4.1.1 / Spring Security + Nimbus JWT]<br/>17 REST Controllers, 17 Service APIs, PDF/XLSX Export & AI Bridge"]
 
-        PostgresDB[("PostgreSQL Database (postgres)<br/>[postgres:16-alpine — DB: FinSync]<br/>ACID persistence + Flyway V1..V3 migrations")]
+        AiService["AI Advisory Microservice (ai-service)<br/>[Python 3.12 / FastAPI 0.2.0 / Uvicorn / httpx]<br/>POST /api/v1/advisory/analyze · Schema Grounding & Gemini Bridge"]
 
-        RedisCache[("Redis Token Blacklist Store (redis)<br/>[redis:7-alpine — AOF + noeviction]<br/>JWT jti revocation denylist")]
+        PostgresDB[("PostgreSQL Database (postgres)<br/>[postgres:16-alpine — DB: FinSync]<br/>ACID persistence · 23 Tables via Flyway V1..V10")]
+
+        RedisCache[("Redis Cache & Rate Limiter (redis)<br/>[redis:7-alpine — AOF + noeviction]<br/>JWT jti Denylist + Atomic Lua AI Daily Quota")]
     end
 
-    AndroidApp -->|"HTTP / REST (JSON + Bearer JWT)<br/>Port 8080 (10.0.2.2:8080 on Emulator)"| ApiServer
+    GeminiCloud["External LLM API<br/>Google Gemini (gemini-2.5-flash)<br/>or OpenAI-compatible provider"]
+
+    AndroidApp -->|"HTTP / REST JSON + Bearer JWT<br/>Port 8080 (10.0.2.2:8080 on Emulator)"| ApiServer
+    AdminWeb -->|"HTTP / REST JSON + ADMIN_WEB JWT<br/>Vite proxy /api/v1 -> :8080"| ApiServer
     InitSecrets -.->|"Mounts read-only secrets<br/>/run/finsync/*"| ApiServer
-    InitSecrets -.->|"Mounts read-only DB_PASSWORD<br/>/run/finsync/DB_PASSWORD"| PostgresDB
+    InitSecrets -.->|"Mounts DB_PASSWORD<br/>/run/finsync/DB_PASSWORD"| PostgresDB
+    InitSecrets -.->|"Mounts AI_SERVICE_TOKEN<br/>/run/finsync/AI_SERVICE_TOKEN"| AiService
     ApiServer -->|"JDBC / TCP (SQL + PESSIMISTIC_WRITE)<br/>Port 5432"| PostgresDB
-    ApiServer -->|"RESP / TCP (Spring Data Redis)<br/>Port 6379"| RedisCache
+    ApiServer -->|"RESP / TCP (Spring Data Redis + Lua)<br/>Port 6379"| RedisCache
+    ApiServer -->|"HTTP JSON + X-Internal-Token<br/>Port 8001 (30s timeout + 1 retry)"| AiService
+    AiService -->|"Outbound HTTPS JSON<br/>CAT_*/GOAL_* aggregates only"| GeminiCloud
 ```
 
 ### C.2. Container Catalog, Responsibilities, and Communication Protocols
-> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Nguyen Phu Dat (24120038) | Edited by: Nguyen Le Duc Nhat (24120403)*
+> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Nguyen Phu Dat (24120038) | Edited by: Ngo Thai Hoa (24120051)*
 
-| Container Name | Technology & Version | Core Responsibilities | Protocols, Ports & Storage |
+| Container / Runtime | Technology & Verified Version | Core Responsibilities | Protocols, Ports & Storage |
 | :--- | :--- | :--- | :--- |
-| **Android Mobile App** | Kotlin, Jetpack Compose, Material 3, Coroutines (`src/mobile/`) | Renders user screens for registration/login, group creation, guest & invitation workflows, 4-mode expense splitting, shared fund tracking, and simplified debt settlement. | Outbound HTTP/REST JSON with Bearer JWT to port `8080` (`10.0.2.2:8080` on Android emulator). |
-| **Spring Boot REST API Server (`backend`)** | Java 21 LTS, Spring Boot `4.1.1`, Spring Security (JOSE/Nimbus JWT), Spring Data JPA, Flyway (`src/backend/`) | Validates stateless JWTs and active session state, executes Flyway migrations at boot, enforces group permissions and `PESSIMISTIC_WRITE` locks, runs `ExpenseSplitCalculator` and `DebtSimplificationEngine`. | Inbound `127.0.0.1:8080->8080/tcp` (Spring MVC); outbound JDBC `5432/tcp` and RESP `6379/tcp`. |
-| **PostgreSQL Database (`postgres`)** | `postgres:16-alpine` (Database `FinSync`, user `finsync`) | Stores all persistent Build 1 & Build 2 relational tables (`users`, `auth_sessions`, `categories`, `groups`, `group_members`, `group_invitations`, `group_wallets`, `group_fund_entries`, `group_expenses`, `group_expense_splits`, `settlements`). | Inbound TCP `5432` inside Docker Compose network; persisted on `demo_postgres_data` volume. |
-| **Redis Token Blacklist Store (`redis`)** | `redis:7-alpine` (`--appendonly yes --maxmemory-policy noeviction`) | Stores revoked JWT `jti` keys (`auth:deny:access:{jti}`) with TTL until token expiry; `noeviction` guarantees security denylist entries are never evicted under memory pressure. | Inbound RESP TCP `6379` inside Docker Compose network; persisted on `demo_redis_data` volume. |
-| **Secret Bootstrap Container (`init-secrets`)** | `alpine:3.21` (one-shot init service) | Generates 256-bit random `DB_PASSWORD` and `JWT_SECRET` files (`chmod 400`, UID `10001`) into shared volume `demo_secrets` before `postgres` and `backend` start. | Shared read-only mount `/run/finsync/` (`demo_secrets` volume); exits upon completion (`restart: "no"`). |
+| **Android Mobile App** | Kotlin `2.2.10`, AGP `9.4.1`, Compose BOM `2026.02.01`, Material 3, Retrofit `2.11.0`, `AccountHttp` (`src/mobile/`) | Renders native UI for account registration/login/reset, personal wallets & transfers, transactions (7s Undo), budgets, savings goals, group splitting & debt simplification, `.pdf`/`.xlsx` exports, and AI Advisor (`AiAdvisorScreen`). | Outbound HTTP/REST JSON with Bearer JWT to `:8080` (`10.0.2.2:8080` on Android emulator). |
+| **Admin Web Portal** | React `19.2.0`, TypeScript `~5.9.3`, Vite `^7.3.0`, native `fetch`, Playwright (`src/admin-web/`) | Administrator SPA for login (`ADMIN_WEB`), non-private platform telemetry (`Overview`), account lock/unlock (`Users`), default category CRUD/archive (`Categories`), and `USD/VND` reference exchange rates (`ExchangeRates`). | Browser/Vite dev proxy (`127.0.0.1:5173`) forwarding `/api/v1` to `127.0.0.1:8080`. |
+| **Spring Boot REST API Server (`backend`)** | Java `21` LTS, Spring Boot `4.1.1`, Spring Security + Nimbus JOSE (`HS256`), Spring Data JPA, Spring Mail, SpringDoc `3.0.2` (`src/backend/`) | Enforces stateless JWT + Redis denylist + live `ROLE_ADMIN` RBAC, executes Flyway `V1`–`V10`, exposes **17** controllers across personal, group, budget, goal, notification, report, FX, admin, and AI domains, and bridges PII-stripped AI requests. | Host binding `127.0.0.1:8080->8080/tcp`; outbound JDBC `5432`, RESP `6379`, HTTP `8001`. |
+| **AI Advisory Microservice (`ai-service`)** | Python `3.12-slim`, FastAPI `0.2.0` (`>=0.111.0`), Uvicorn, Pydantic `>=2.7.0`, `httpx >=0.27.0` (`src/ai-service/`) | Validates `X-Internal-Token`, forwards strictly anonymized `CAT_*`/`GOAL_*` aggregates to Gemini (`gemini-2.5-flash`) or OpenAI-compatible APIs, validates JSON schema and income caps, and grounds responses cleanly. | Host binding `127.0.0.1:8001->8001/tcp` (`GET /health`, `POST /api/v1/advisory/analyze`). |
+| **PostgreSQL Database (`postgres`)** | `postgres:16-alpine` (Database `FinSync`, user `finsync`) | Persists all **23** relational tables created by Flyway `V1`–`V10` (`users`, `auth_sessions`, `password_reset_tokens`, group entities, personal finance entities, budgets/savings, `notifications`, `admin_audit_logs`, `ai_analyses`, `exchange_rates`). | Internal TCP `5432` inside Docker Compose network; persisted on `demo_postgres_data`. |
+| **Redis Cache & Rate Limiter (`redis`)** | `redis:7-alpine` (`--appendonly yes --maxmemory-policy noeviction`) | Stores revoked JWT `jti` keys (`auth:deny:access:{jti}`) and executes atomic Lua daily quota counters (`ai:rate:{userId}:{yyyy-MM-dd}`). `noeviction` protects denylist & quota integrity. | Internal RESP TCP `6379`; persisted on `demo_redis_data`. |
+| **Secret Bootstrap (`init-secrets`)** | `alpine:3.21` (one-shot init service) | Generates 256-bit random `DB_PASSWORD`, `JWT_SECRET`, and `AI_SERVICE_TOKEN` files (`chmod 400`, UID `10001`) into `demo_secrets` before `postgres`, `backend`, and `ai-service` start. | Shared read-only mount `/run/finsync/` (`demo_secrets` volume); exits on completion (`restart: "no"`). |
 
 **Inter-Container Communication & Fail-Closed Boundaries:**
-* **Client -> API Server:** Stateless HTTP/JSON over port `8080` with `Authorization: Bearer <accessToken>` on all endpoints except `/api/v1/auth/{register,login,refresh}` and `/actuator/health`.
-* **API Server -> PostgreSQL:** Transactional JDBC over port `5432` with `spring.jpa.open-in-view=false`, `spring.jpa.hibernate.ddl-auto=validate`, and `SELECT ... FOR UPDATE` (`PESSIMISTIC_WRITE`) locks on `users` and `groups` rows during mutating operations.
-* **API Server -> Redis:** Synchronous `StringRedisTemplate` checks on `JwtAuthenticationFilter` (`2s` timeout). If Redis is unavailable, protected endpoints fail closed with HTTP `503 AUTH_SERVICE_UNAVAILABLE` rather than bypassing revocation checks.
+* **Client -> API Server:** Stateless HTTP/REST JSON over port `8080` with `Authorization: Bearer <accessToken>` on all endpoints except `/api/v1/auth/{register,login,refresh,password/forgot,password/reset}`, `/actuator/health`, `/v3/api-docs/**`, and `/swagger-ui/**`. `/api/v1/admin/**` requires live DB `ROLE_ADMIN`.
+* **API Server -> PostgreSQL:** Transactional JDBC over port `5432` with `spring.jpa.open-in-view=false`, `spring.jpa.hibernate.ddl-auto=validate`, top-down `PESSIMISTIC_WRITE` lock ordering (`groups -> users -> personal_wallets -> savings_goals -> child rows`), and ascending UUID locking for wallet transfers and admin user moderation.
+* **API Server -> Redis:** `StringRedisTemplate` checks on `JwtAuthenticationFilter` (`2s` timeout) and `AiRateLimiter` (Lua `INCR_WITH_TTL`). If Redis is unavailable, protected endpoints fail closed with `503 AUTH_SERVICE_UNAVAILABLE` and AI generation fails closed with `503 AI_RATE_LIMIT_UNAVAILABLE`.
+* **API Server -> AI Microservice -> LLM Provider:** Executed completely outside database transactions (`HttpAiAdvisoryClient`, `30s` timeout + `1` retry) with `X-Internal-Token`; any upstream error or validation failure falls back cleanly to deterministic `source = BASIC`.
 
 ### C.3. C4 Model Level 3 — Backend Component Diagram (Spring Boot Server)
-> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Nguyen Le Duc Nhat (24120403)*
+> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Ngo Thai Hoa (24120051)*
+
+Mermaid source stored in [c4-level3-backend.mmd](../PA5/screenshots/c4/c4-level3-backend.mmd).
 
 ```mermaid
 flowchart TD
     subgraph SpringBootApp["Spring Boot REST API Server (com.finsync — Port 8080)"]
-        subgraph SecurityErrorLayer["Security & Error Handling Layer"]
-            SecConfig["SecurityConfig<br/>[Stateless FilterChain & BCrypt]"]
-            JwtFilter["JwtAuthenticationFilter<br/>[Bearer JWT + SessionPrincipal]"]
-            TokenSvc["JwtTokens & SessionValidator<br/>[HS256 verify + DB session check]"]
-            Blacklist["TokenBlacklist<br/>[Redis jti denylist]"]
-            ExHandler["ApiExceptionHandler & ApiErrorWriter<br/>[400/401/403/404/409/422 JSON]"]
+        subgraph SecurityErrorLayer["Config, Security & Exception Layer"]
+            SecConfig["SecurityConfig & AdminBootstrapRunner & OpenApiConfig<br/>[Stateless FilterChain, BCrypt(12), CORS, ROLE_ADMIN Seed, SpringDoc 3.0.2]"]
+            JwtFilter["JwtAuthenticationFilter & JwtTokens & SessionValidator<br/>[Nimbus HS256 JWT + Live Postgres Session/Role Verification]"]
+            Blacklist["TokenBlacklist<br/>[Redis auth:deny:access:jti]"]
+            ExHandler["ApiExceptionHandler & ApiException & ApiErrorWriter<br/>[Standardized ErrorBody JSON]"]
         end
 
-        subgraph ControllerLayer["REST Controller Layer (/api/v1)"]
-            AuthCtrl["AuthController & UserController<br/>[/auth/*, /users/me]"]
-            CatCtrl["CategoryController<br/>[/categories]"]
-            GrpCtrl["GroupController<br/>[/groups, /members, /invitations]"]
-            FundCtrl["GroupFundController<br/>[/groups/{id}/fund]"]
-            ExpCtrl["GroupExpenseController<br/>[/groups/{id}/expenses]"]
-            SettleCtrl["DebtSettlementController<br/>[/groups/{id}/debts, /settlements]"]
+        subgraph ControllerLayer["REST Controller Layer — 17 Controllers (/api/v1)"]
+            AccCtrl["AuthController (/auth/*)<br/>UserController (/users/me)<br/>NotificationController (/notifications/*)"]
+            PersCtrl["WalletController (/wallets/*)<br/>WalletTransferController (/transfers)<br/>PersonalTransactionController (/transactions/*)"]
+            PlanCtrl["BudgetController (/budgets/*)<br/>SavingsGoalController (/savings-goals/*)<br/>ExchangeRateController (/exchange-rates/*)"]
+            GrpCtrl["CategoryController · GroupController<br/>GroupFundController · GroupExpenseController (/remind)<br/>DebtSettlementController"]
+            GovCtrl["ReportController (/reports/*)<br/>AdminController (/admin/*)<br/>AiAdvisoryController (/ai/analyses/*)"]
         end
 
-        subgraph ServiceLayer["Business Service & Domain Engine Layer"]
-            AccSvc["AccountServiceImpl<br/>[Auth, profile, sessions]"]
-            GrpSvc["GroupServiceImpl<br/>[Group, guest, invite, owner]"]
-            FundSvc["GroupFundServiceImpl<br/>[Pool contrib & refund]"]
-            ExpSvc["GroupExpenseServiceImpl<br/>[MEMBERS & GROUP_FUND bills]"]
-            SettleSvc["DebtSettlementServiceImpl<br/>[Balances & settlements]"]
-            AccessSup["GroupAccessSupport<br/>[Locks, role & net-balance calc]"]
-            SplitCalc["ExpenseSplitCalculator<br/>[4-mode minor-unit splitter]"]
-            DebtEngine["DebtSimplificationEngine<br/>[O(V log V) two-heap optimizer]"]
+        subgraph ServiceLayer["Business Services, Math & Domain Engines (17 Interfaces / 32 Impl Classes)"]
+            AccSvc["AccountServiceImpl · SmtpPasswordResetNotifier<br/>NotificationServiceImpl · NotificationEmitter"]
+            PersSvc["WalletServiceImpl · WalletTransferServiceImpl<br/>PersonalTransactionServiceImpl · PersonalBalanceSupport"]
+            PlanSvc["BudgetServiceImpl · SavingsGoalServiceImpl · BudgetAndSavingsMath<br/>ExchangeRateServiceImpl · ExchangeRateMath"]
+            GrpSvc["GroupServiceImpl · GroupFundServiceImpl · GroupExpenseServiceImpl<br/>DebtSettlementServiceImpl · GroupAccessSupport<br/>ExpenseSplitCalculator · DebtSimplificationEngine<br/>IdempotencySupport · MoneyValidation"]
+            GovSvc["ReportServiceImpl · ReportAnalyticsMath · ReportExportSupport (PDF/XLSX)<br/>AdminServiceImpl · AdminAuditSupport<br/>AiAdvisoryServiceImpl · AiAdvisoryEngine · AiRateLimiter · HttpAiAdvisoryClient"]
         end
 
-        subgraph RepositoryLayer["Data Access Layer (Spring Data JPA)"]
-            AccRepos["UserRepository & AuthSessionRepository"]
-            CatRepo["CategoryRepository"]
-            GrpRepos["ExpenseGroupRepository (PESSIMISTIC_WRITE)<br/>GroupMemberRepository, GroupInvitationRepository"]
-            FundRepos["GroupWalletRepository<br/>GroupFundEntryRepository"]
-            ExpRepos["GroupExpenseRepository<br/>GroupExpenseSplitRepository"]
-            SettleRepo["SettlementRepository"]
+        subgraph RepositoryLayer["Data Access Layer — 23 Spring Data JPA Repositories"]
+            AccRepos["User · AuthSession · PasswordResetToken · Notification"]
+            PersRepos["PersonalWallet · PersonalTransaction · TransactionAttachment · WalletTransfer"]
+            PlanRepos["Budget · SavingsGoal · SavingsContribution · ExchangeRate"]
+            GrpRepos["Category · ExpenseGroup · GroupMember · GroupInvitation<br/>GroupWallet · GroupFundEntry · GroupExpense · GroupExpenseSplit · Settlement"]
+            GovRepos["AdminAuditLog · AiAnalysis"]
         end
     end
 
-    JwtFilter --> TokenSvc
-    JwtFilter --> Blacklist
     SecConfig --> JwtFilter
-    JwtFilter --> AuthCtrl
-    JwtFilter --> CatCtrl
+    JwtFilter --> Blacklist
+    JwtFilter --> AccCtrl
+    JwtFilter --> PersCtrl
+    JwtFilter --> PlanCtrl
     JwtFilter --> GrpCtrl
-    JwtFilter --> FundCtrl
-    JwtFilter --> ExpCtrl
-    JwtFilter --> SettleCtrl
+    JwtFilter --> GovCtrl
 
-    AuthCtrl --> AccSvc
+    AccCtrl --> AccSvc
+    PersCtrl --> PersSvc
+    PlanCtrl --> PlanSvc
     GrpCtrl --> GrpSvc
-    FundCtrl --> FundSvc
-    ExpCtrl --> ExpSvc
-    SettleCtrl --> SettleSvc
-
-    GrpSvc --> AccessSup
-    FundSvc --> AccessSup
-    ExpSvc --> AccessSup
-    ExpSvc --> SplitCalc
-    SettleSvc --> AccessSup
-    SettleSvc --> DebtEngine
+    GovCtrl --> GovSvc
 
     AccSvc --> AccRepos
-    CatCtrl --> CatRepo
+    PersSvc --> PersRepos
+    PlanSvc --> PlanRepos
     GrpSvc --> GrpRepos
-    GrpSvc --> FundRepos
-    FundSvc --> FundRepos
-    ExpSvc --> ExpRepos
-    ExpSvc --> FundRepos
-    ExpSvc --> CatRepo
-    SettleSvc --> SettleRepo
-    AccessSup --> GrpRepos
-    AccessSup --> ExpRepos
-    AccessSup --> SettleRepo
+    GovSvc --> GovRepos
+    GrpCtrl --> AccSvc
+    PersSvc --> AccSvc
+    PlanSvc --> PersSvc
+    GovSvc --> PersRepos
+    GovSvc --> PlanRepos
+    GovSvc --> GrpRepos
 ```
 
 ### C.4. Backend Component Catalog and Internal Interplay
-> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Nguyen Le Duc Nhat (24120403)*
+> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Ngo Thai Hoa (24120051)*
 
-Every component in the C4 Level 3 Backend Diagram maps directly to Java classes inside `src/backend/src/main/java/com/finsync/`:
+Every component in the C4 Level 3 Backend Diagram maps 1-to-1 to Java classes inside `src/backend/src/main/java/com/finsync/` on `main` (`10a26af`):
 
-| Layer | Component Class(es) | Package | Responsibility & Internal Interplay |
+| Layer | Verified Classes | Package | Responsibility & Internal Interplay |
 | :--- | :--- | :--- | :--- |
-| **Security & Error** | `SecurityConfig`, `JwtAuthenticationFilter`, `JwtTokens`, `SessionValidator`, `TokenBlacklist` | `config`, `security` | Configures stateless security (`SessionCreationPolicy.STATELESS`), extracts and verifies Bearer JWTs, checks Redis `auth:deny:access:{jti}` blacklist, verifies active `User` and non-revoked `AuthSession`, and populates `SessionPrincipal`. |
-| **Security & Error** | `ApiException`, `ApiExceptionHandler`, `ApiErrorWriter` | `exception` | Translates domain exceptions (`400`, `401`, `403`, `404`, `409`, `422`), Bean Validation errors (`MethodArgumentNotValidException`), and PostgreSQL constraint violations (`uk_*`) into `ErrorBody(code, message, fieldErrors, traceId)` with `Cache-Control: no-store`. |
-| **Controller** | `AuthController`, `UserController` | `controller` | Exposes PA3 registration, login, token refresh, logout, and `/users/me` profile endpoints delegating to `AccountService`. |
-| **Controller** | `CategoryController`, `GroupController`, `GroupFundController`, `GroupExpenseController`, `DebtSettlementController` | `controller` | Exposes Build 2 REST endpoints under `/api/v1/categories` and `/api/v1/groups/**`, validating request DTOs (`@Valid`) and passing `SessionPrincipal` to service interfaces. |
-| **Service & Engine** | `GroupServiceImpl`, `GroupFundServiceImpl`, `GroupExpenseServiceImpl`, `DebtSettlementServiceImpl` | `service.impl` | Enforces transactional boundaries (`@Transactional`), acquires group locks, checks `IdempotencySupport` (`requestId` + SHA-256 `requestHash`), validates `MoneyValidation` (`VND` scale `0`, `USD` scale `<= 2`), and persists append-only records. |
-| **Service & Engine** | `GroupAccessSupport`, `MoneyValidation`, `IdempotencySupport` | `service.impl` | Shared helpers verifying `UserStatus.ACTIVE`, `GroupMemberRole.OWNER` / `ACTIVE` membership, non-archived status, pessimistic group row lock (`findByIdForUpdate`), and ledger net-balance derivation (`paid - split + settledPaid - settledReceived`). |
-| **Service & Engine** | `ExpenseSplitCalculator` | `service.impl` | Pure deterministic cost splitter operating in integer minor units (`long`) across `EQUAL`, `EXACT`, `PERCENTAGE`, and `SHARES` with largest-remainder + ascending `splitOrder` tie-breaking (`sum(splits) == expense.amount`). |
-| **Service & Engine** | `DebtSimplificationEngine` | `service.impl` | Pure $O(V \log V)$ greedy two-heap (`PriorityQueue` max-creditor / max-debtor) optimizer computing minimal direct transfers without storing stale debt graph rows. |
-| **Repository** | `UserRepository`, `AuthSessionRepository`, `CategoryRepository`, `ExpenseGroupRepository`, `GroupMemberRepository`, `GroupInvitationRepository`, `GroupWalletRepository`, `GroupFundEntryRepository`, `GroupExpenseRepository`, `GroupExpenseSplitRepository`, `SettlementRepository` | `repository` | Spring Data JPA interfaces executing typed JPQL queries against PostgreSQL 16 (`ddl-auto=validate`). `ExpenseGroupRepository.findByIdForUpdate` acquires `LockModeType.PESSIMISTIC_WRITE` before concurrent group mutations. |
+| **Config & Security** | `SecurityConfig`, `AdminBootstrapRunner`, `OpenApiConfig`, `JwtTokens`, `JwtAuthenticationFilter`, `SessionValidator`, `SessionPrincipal`, `TokenBlacklist` | `config`, `security` | Stateless security chain, CORS for Admin Web, `BCryptPasswordEncoder(12)`, optional `ROLE_ADMIN` env seeding, Nimbus HS256 JWT validation, fail-closed Redis `TokenBlacklist`, live Postgres role/status verification (`SessionValidator`), and Swagger/OpenAPI `3.0.2`. |
+| **Error Handling** | `ApiException`, `ApiExceptionHandler`, `ApiErrorWriter` | `exception` | Translates domain exceptions (`400`, `401`, `403`, `404`, `409`, `422`, `429`, `503`), Bean Validation failures, and PostgreSQL unique/constraint violations into `ErrorBody(code, message, fieldErrors, traceId)` with `Cache-Control: no-store`. |
+| **Account & Notification Controllers** | `AuthController`, `UserController`, `NotificationController` | `controller` | Handles `/api/v1/auth/**` (register, login, refresh, logout, logout-all, sessions, change/forgot/reset password), `/users/me`, and `/notifications/**` (list, mark read, mark all read). |
+| **Personal Finance, Planning & FX Controllers** | `WalletController`, `WalletTransferController`, `PersonalTransactionController`, `BudgetController`, `SavingsGoalController`, `ExchangeRateController` | `controller` | Handles `/wallets/**`, `/transfers`, `/transactions/**` (CRUD, 7s Undo, attachment metadata), `/budgets/**` (including `/transactions` drilldown), `/savings-goals/**` (`/contributions`), and `/exchange-rates/**` (`/convert`). |
+| **Groups & Settlements Controllers** | `CategoryController`, `GroupController`, `GroupFundController`, `GroupExpenseController` (includes `/remind`), `DebtSettlementController` | `controller` | Handles `/categories` and `/groups/**` across shared ledgers, invitations, group funds, 4-mode expense splitting, live debt reminders (`/remind`), and simplified settlements. |
+| **Reporting, Admin & AI Controllers** | `ReportController`, `AdminController`, `AiAdvisoryController` | `controller` | Handles `/reports/**` (`personal/cashflow`, `personal/mom`, `groups/{id}/summary`, PDF/XLSX `/export`), `/admin/**` (`users`, `categories`, `telemetry`, `audit-logs`, `exchange-rates`), and `/ai/analyses/**` (list, month, generate, apply). |
+| **Service Interfaces (`17`)** | `AccountService`, `PasswordResetNotifier`, `WalletService`, `WalletTransferService`, `PersonalTransactionService`, `BudgetService`, `SavingsGoalService`, `NotificationService`, `GroupService`, `GroupFundService`, `GroupExpenseService`, `DebtSettlementService`, `ReportService`, `ExchangeRateService`, `AdminService`, `AiAdvisoryService`, `AiAdvisoryClient` | `service` | Defines clear transactional domain boundaries injected by controllers and collaborators. |
+| **Service Impl, Math & Engines (`32`)** | `AccountServiceImpl`, `SmtpPasswordResetNotifier`, `WalletServiceImpl`, `WalletTransferServiceImpl`, `PersonalTransactionServiceImpl`, `PersonalBalanceSupport`, `BudgetServiceImpl`, `SavingsGoalServiceImpl`, `BudgetAndSavingsMath`, `NotificationServiceImpl`, `NotificationEmitter`, `NotificationKeys`, `GroupServiceImpl`, `GroupFundServiceImpl`, `GroupExpenseServiceImpl`, `DebtSettlementServiceImpl`, `GroupAccessSupport`, `ExpenseSplitCalculator`, `DebtSimplificationEngine`, `IdempotencySupport`, `MoneyValidation`, `ReportServiceImpl`, `ReportAnalyticsMath`, `ReportExportSupport`, `ExchangeRateServiceImpl`, `ExchangeRateMath`, `AdminServiceImpl`, `AdminAuditSupport`, `AiAdvisoryServiceImpl`, `AiAdvisoryEngine`, `AiRateLimiter`, `HttpAiAdvisoryClient` | `service.impl` | Executes ACID locking (`@Transactional`), §4.5 savings reserve validation, 4-mode minor-unit splitting, $O(V \log V)$ two-heap debt minimization, synchronous budget/settlement/reminder notifications, zero-dependency `.pdf`/`.xlsx` exports, immutable admin JSONB audit logging, Redis Lua quota limiting, and PII-stripped AI analysis with `BASIC` fallback. |
+| **JPA Repositories (`23`)** | `UserRepository`, `AuthSessionRepository`, `PasswordResetTokenRepository`, `PersonalWalletRepository`, `PersonalTransactionRepository`, `TransactionAttachmentRepository`, `WalletTransferRepository`, `BudgetRepository`, `SavingsGoalRepository`, `SavingsContributionRepository`, `NotificationRepository`, `CategoryRepository`, `ExpenseGroupRepository`, `GroupMemberRepository`, `GroupInvitationRepository`, `GroupWalletRepository`, `GroupFundEntryRepository`, `GroupExpenseRepository`, `GroupExpenseSplitRepository`, `SettlementRepository`, `AdminAuditLogRepository`, `ExchangeRateRepository`, `AiAnalysisRepository` | `repository` | Spring Data JPA repositories mapped 1-to-1 to the 23 PostgreSQL tables validated by Hibernate `ddl-auto=validate`. |
 
-**End-to-End Request Interplay (Example — Recording a Shared Expense & Viewing Simplified Debts):**
-1. **Ingress & Authentication:** `JwtAuthenticationFilter` verifies the JWT via `JwtTokens`, checks `TokenBlacklist` in Redis, validates the PostgreSQL session via `SessionValidator`, and binds `SessionPrincipal` before dispatching to `GroupExpenseController`.
-2. **Locking & Idempotency:** `GroupExpenseServiceImpl` acquires a `PESSIMISTIC_WRITE` lock on the target `ExpenseGroup` row via `GroupAccessSupport.lockGroup(groupId)`, validates active membership and non-archived state, computes a canonical SHA-256 `requestHash` via `IdempotencySupport`, and checks `GroupExpenseRepository.findByRequestId`.
-3. **Deterministic Split & Atomic Write:** `ExpenseSplitCalculator` computes exact minor-unit shares (`GroupExpenseSplit` rows). If `fundingSource == GROUP_FUND`, `GroupExpenseServiceImpl` verifies sufficient computed fund balance (`GroupFundEntryRepository.computeBalanceByWalletId`) and atomically inserts the linked `GroupFundEntry` (`type = EXPENSE`) in the same transaction.
-4. **Debt Minimization:** On `GET /api/v1/groups/{groupId}/debts`, `DebtSettlementServiceImpl` derives per-member net balances from `MEMBERS`-funded expenses and `CONFIRMED` settlements, passes them to `DebtSimplificationEngine.simplify(...)`, and returns the simplified transfer plan alongside the raw-vs-simplified reduction percentage.
+**End-to-End Request Interplay Examples:**
+1. **Shared Expense & Simplified Debts (PA4 Build 2 retained):** `GroupExpenseServiceImpl` acquires `PESSIMISTIC_WRITE` on `ExpenseGroup`, validates `IdempotencySupport` (`requestId` + SHA-256 `requestHash`), splits integer minor units via `ExpenseSplitCalculator`, updates `GroupFundEntry` when funded by `GROUP_FUND`, and feeds `DebtSettlementServiceImpl` $\rightarrow$ `DebtSimplificationEngine` ($O(V \log V)$ two-heap plan).
+2. **PII-Stripped AI Financial Analysis (PA5 Milestone M7):** `AiAdvisoryServiceImpl` runs **Phase 1** (`TransactionTemplate` read-only) checking `(user_id, analysis_month)` cache or building `PreparedAdvisoryInput` with zero write locks held; checks `AiRateLimiter` (Redis Lua token, `5`/day); transforms metrics via `AiAdvisoryEngine` into `CAT_*`/`GOAL_*` aliases; calls `HttpAiAdvisoryClient` (`POST :8001/api/v1/advisory/analyze`, `X-Internal-Token`, `30s` + `1` retry) validating schema/scale/income caps (or falling back to `BASIC`); executes **Phase 2** (`TransactionTemplate` write locking `users`, checking `generation_number`/`version`, persisting `ai_analyses` JSON strings, and emitting `AI_READY`).
 
-### C.5. C4 Model Level 3 — Frontend Component Diagram (Android Jetpack Compose)
-> *Performed by: Nguyen Phu Dat (24120038) | Reviewed by: Nguyen Le Duc Nhat (24120403; assigned, review pending) | Edited by: Nguyen Phu Dat (24120038)*
+### C.5. C4 Model Level 3 — Frontend Component Diagrams (Android Mobile & Admin Web)
+> *Performed by: Nguyen Phu Dat (24120038) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Ngo Thai Hoa (24120051)*
 
-**Source baseline:** Android source at commit [`66bb585`](https://github.com/pdtLong2929/FinSync/commit/66bb585) on `feat/pa4-group-expense-debt`, as of 25 November 2026. The diagrams describe the implemented Android container, including the PA4 authenticated group-expense and debt integration. Each component represents a logical responsibility within the Android process.
+**Source baseline:** Consolidated `main` (`10a26af`) covering both user-facing frontends (`src/mobile/` and `src/admin-web/`). For the historical Build 2 PA4-only captures, see [PA4 frontend diagrams](screenshots/c4/frontend-components.mmd).
 
-#### C.5.1. Main application, account and PA4 group components
-
-The composition root is `MainActivity`. `FinSyncApp` coordinates the four tabs and existing feature routes. The same group forms support two explicitly separate modes: **Server groups**, whose published snapshot comes from the API, and **On this device**, whose ledger is managed by `FinanceViewModel` and private atomic files. Arrows show calls/dependencies; UI observes the corresponding read-only StateFlows to receive results.
+#### C.5.1. Android Mobile Application (`src/mobile/`)
+Mermaid source: [c4-level3-mobile.mmd](../PA5/screenshots/c4/c4-level3-mobile.mmd). Obsolete PA4 `bank/BankNotificationListener`, `bank/BankController`, and `bank/BankStore` files were removed in commit `b17c7bb`; PA5 adds full Retrofit + `HttpURLConnection` integration for personal wallets, transactions (7s Undo), transfers, budgets, savings goals, PDF/XLSX exports, and AI Advisor.
 
 ```mermaid
 flowchart TB
-    subgraph Mobile["Android application container · com.finsync · Kotlin / Compose / Material 3"]
-        Entry["MainActivity<br/>Composition root"]
-        AuthUI["AuthHost / ProfileScreen<br/>Account UI"]
-        Shell["FinSyncApp<br/>Four tabs and routes"]
-        GroupUI["ServerGroupFlow / GroupFlow<br/>Expense and debt UI"]
+    subgraph Mobile["Android Application Container · com.finsync · Kotlin 2.2.10 / Compose BOM 2026.02.01 / Material 3"]
+        Entry["MainActivity<br/>Composition Root & Local* Providers"]
+        AuthUI["AuthHost / AuthScreens / ProfileScreens<br/>Account, Password Reset & Profile UI"]
+        Shell["FinSyncApp<br/>Overview · Wallets · Groups · Reports"]
+
+        PersonalUI["ServerPersonalFlow / WalletScreens<br/>TransactionScreens / TransferScreens"]
+        ReportUI["ServerReportEntry / LiquidReportsHome<br/>AnalyticsScreen / Export / Budgets / Goals"]
+        AiUI["AiAdvisorScreen<br/>On-demand AI Analysis & Budget Apply"]
+        GroupUI["ServerGroupFlow / GroupScreens<br/>GroupExpenseForm / DebtScreens"]
+
         AuthState["AuthViewModel / AuthController<br/>AuthUiState"]
-        ServerState["ServerGroups<br/>ServerGroupSnapshot"]
-        LocalState["FinanceViewModel<br/>FinanceState"]
-        Preview["ServerSplit.kt<br/>Online split preview"]
-        Domain["GroupFinance.kt<br/>GroupRecordEdits.kt"]
-        Account["HttpAuthRepository<br/>Protected HTTP and refresh"]
-        Session["AuthSessionStore<br/>Memory-only tokens"]
-        HTTP["AccountHttp<br/>HttpURLConnection / IO"]
-        LocalWrites["GroupLedgerPersistence<br/>Write and rollback"]
-        LocalStore["FileGroupLedgerStore<br/>Validated atomic JSON"]
-        Files[("App-private no-backup files<br/>Device group ledgers")]
+        PersonalState["ServerPersonal (Retrofit PersonalApi)<br/>Live Wallets, Txns (7s Undo), Budgets, Goals, Export"]
+        GroupState["ServerGroups & ServerSplit<br/>ServerGroupSnapshot & Split Preview"]
+        LocalState["FinanceViewModel & GroupLedgerPersistence<br/>On-device Fallback Ledger & PeopleController"]
+
+        Account["HttpAuthRepository & AuthSessionStore<br/>Protected HTTP, Refresh Serialization & Memory Session"]
+        HTTP["AccountHttp (HttpURLConnection)<br/>& Retrofit / OkHttp Client"]
+        Files[("App-private no-backup files<br/>FileGroupLedgerStore, LocalProfileStore & People Drafts")]
+
         Entry --> AuthUI
         Entry --> Shell
         AuthUI --> AuthState
-        AuthUI -->|Profile API| Account
         AuthState --> Account
+        Shell --> PersonalUI
+        Shell --> ReportUI
+        Shell --> AiUI
         Shell --> GroupUI
         Shell --> LocalState
-        GroupUI -->|Server groups| ServerState
-        GroupUI -->|On this device| LocalState
-        GroupUI --> Preview
-        Preview --> Domain
-        LocalState --> Domain
-        LocalState --> LocalWrites
-        LocalWrites --> LocalStore
-        LocalStore --> Files
-        ServerState -->|groupRequest| Account
-        Account --> Session
+        PersonalUI --> PersonalState
+        ReportUI --> PersonalState
+        PersonalState --> Account
+        GroupUI --> GroupState
+        GroupUI --> LocalState
+        GroupState --> Account
+        AiUI --> Account
+        LocalState --> Files
         Account --> HTTP
     end
-    API["Spring Boot API container<br/>Account and PA4 endpoints"]
-    HTTP -->|"Bearer JSON · /api/v1"| API
-    classDef ui fill:#efeaff,stroke:#6b55a4,color:#17122d
-    classDef state fill:#e7f4fb,stroke:#39728b,color:#142e3b
-    classDef data fill:#eef5ed,stroke:#52754e,color:#20361e
-    classDef external fill:#f4f4f7,stroke:#696674,color:#25232c
-    class Entry,AuthUI,Shell,GroupUI ui
-    class AuthState,ServerState,LocalState,Preview,Domain state
-    class Account,Session,HTTP,LocalWrites,LocalStore,Files data
-    class API external
+    API["Spring Boot REST API Container (:8080)"]
+    HTTP -->|"HTTP REST JSON + Bearer JWT · /api/v1"| API
 ```
 
-Editable [Mermaid source](screenshots/c4/frontend-components.mmd), [SVG](screenshots/c4/frontend-components.svg) and [PNG](screenshots/c4/frontend-components.png) are supplied for rendering and submission.
-
-`AccountHttp` implements HTTP transport with Android/Java `HttpURLConnection` and is reused through `HttpAuthRepository`. `AuthSessionStore` retains access and refresh tokens in process memory. Persistent local profile preferences contain profile data, while login credentials remain outside the device preference and ledger files.
-
-#### C.5.2. Supporting device-only features and Android services
-
-Profile extras, unsent social requests and opt-in bank-notification bookkeeping remain distinct from the online Groups API. This companion view records those implemented components without suggesting that they are new backend services.
+#### C.5.2. React + TypeScript Admin Web Portal (`src/admin-web/`)
+Mermaid source: [c4-level3-admin-web.mmd](../PA5/screenshots/c4/c4-level3-admin-web.mmd). Delivered in PA5 (`src/admin-web/`) as the second frontend container fulfilling `UC-ADM-01`–`04`.
 
 ```mermaid
 flowchart TB
-    subgraph Device["Supporting components inside the same Android application"]
-        Profile["ProfileScreen / ProfileEditor<br/>Account details and local extras"]
-        ProfileStore["LocalProfileStore / UserAvatar<br/>Private preferences and avatar files"]
-        People["PeopleScreen / PeopleController<br/>Friends and unsent invitation drafts"]
-        PeopleStore["DevicePeopleRepository<br/>PeopleRepository: connected = false"]
-        Review["BankCaptureScreen / BankQuickSheet<br/>Manual review and explicit Save"]
-        Bank["BankController / FileBankStore<br/>Candidates and enrolled personal ledger"]
-        Listener["BankNotificationListener / BankReminder<br/>Opt-in notification listener and private reminders"]
-        Finance["FinanceViewModel<br/>Personal-ledger observer"]
-        Files[("App-private storage<br/>Profiles, people drafts and bank journal")]
-        Profile --> ProfileStore
-        ProfileStore --> Files
-        People --> PeopleStore
-        PeopleStore --> Files
-        Listener --> Bank
-        Review --> Bank
-        Bank --> Files
-        Bank <-->|"Confirmed entries / durable edits"| Finance
+    subgraph AdminWeb["Admin Web Portal Container · src/admin-web · React 19.2.0 / TypeScript 5.9.3 / Vite 7.3.0"]
+        Boot["main.tsx<br/>ReactDOM createRoot Entrypoint"]
+        AppShell["App (App.tsx)<br/>Admin Sign-In Gate · Sidebar Navigation · Session Loss Notice"]
+        OverviewUI["Overview (screens.tsx)<br/>Non-private Platform & Access Telemetry Cards"]
+        UsersUI["Users (screens.tsx)<br/>Search, Status Filter & Lock/Unlock Modal with Mandatory Reason"]
+        CatUI["Categories (screens.tsx)<br/>Default Category Create, Edit, Archive & Restore"]
+        RatesUI["ExchangeRates (screens.tsx)<br/>USD/VND Reference Rate Updates & Append-Only History"]
+        Client["AdminApi (api.ts)<br/>Native fetch + In-Memory Token State + 401 Refresh & Forced Sign-Out"]
+
+        Boot --> AppShell
+        AppShell --> OverviewUI
+        AppShell --> UsersUI
+        AppShell --> CatUI
+        AppShell --> RatesUI
+        AppShell --> Client
+        OverviewUI --> Client
+        UsersUI --> Client
+        CatUI --> Client
+        RatesUI --> Client
     end
-    Android["Android notification framework<br/>Explicit user-granted access"]
-    Android --> Listener
-    classDef ui fill:#efeaff,stroke:#6b55a4,color:#17122d
-    classDef data fill:#e7f4fb,stroke:#39728b,color:#142e3b
-    classDef external fill:#f4f4f7,stroke:#696674,color:#25232c
-    class Profile,People,Review ui
-    class ProfileStore,PeopleStore,Bank,Listener,Finance,Files data
-    class Android external
+    API["Spring Boot REST API Container (:8080)<br/>/api/v1/auth/* & /api/v1/admin/** (ROLE_ADMIN)"]
+    Client -->|"HTTP REST JSON + Bearer JWT · Vite proxy /api/v1"| API
 ```
 
-Editable [Mermaid source](screenshots/c4/frontend-device-components.mmd), [SVG](screenshots/c4/frontend-device-components.svg) and [PNG](screenshots/c4/frontend-device-components.png) are supplied separately. Android notification access is a user-granted operating-system capability, not a bank-account connection. `BankNotificationListener` appends candidates through `FileBankStore`; `BankController` handles review and confirmed bookkeeping. No bank credentials, SMS reader, payment initiation or bank API integration is represented.
-
 ### C.6. Frontend Component Catalog and UI State Management
-> *Performed by: Nguyen Phu Dat (24120038) | Reviewed by: Nguyen Le Duc Nhat (24120403; assigned, review pending) | Edited by: Nguyen Phu Dat (24120038)*
+> *Performed by: Nguyen Phu Dat (24120038) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Ngo Thai Hoa (24120051)*
 
-#### C.6.1. Component catalog and source traceability
+#### C.6.1. Component catalog and source traceability (`main` `10a26af`)
 
-All paths below are relative to `src/mobile/app/src/main/java/com/finsync/` in the baseline commit. Files are grouped only where they implement one logical component; names are actual source identifiers.
-
-| Component | Responsibility and public state | Source evidence |
-| --- | --- | --- |
-| Application composition root | Creates activity ViewModels; binds account/device workspaces; supplies bank, people and authenticated server-group controllers with CompositionLocal providers. Bank-alert intents carry an opaque candidate ID. | [`MainActivity.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/MainActivity.kt) |
-| Authentication state | `AuthViewModel` owns the repository and `AuthController`; `StateFlow<AuthUiState>` exposes page, busy, validation errors, failure and public user identity. Expiry/refresh and sign-out are coordinated here. | [`auth/AuthController.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/AuthController.kt) |
-| Account UI and profile | `AuthHost` switches native account screens and preserves finance UI state while profile is open. `ProfileScreen` and its editor load/update supported account fields through the repository. | [`auth/AuthScreens.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/AuthScreens.kt), [`auth/ProfileScreens.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/ProfileScreens.kt) |
-| App shell and navigation | `FinSyncApp` maintains destination and string routes with Compose saveable state; handles dialogs, snackbar/Undo and the four bottom tabs. It chooses Server groups or On this device. | [`ui/FinSyncApp.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/FinSyncApp.kt) |
-| Personal-finance and device-group state | `FinanceViewModel` exposes `StateFlow<FinanceState>` and native edit actions. Personal entries and group expenses/settlements remain separate collections. `DashboardViewModel` provides the existing demo-backed dashboard bootstrap, not a dashboard API repository. | [`ui/FinanceViewModel.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/FinanceViewModel.kt), [`ui/dashboard/DashboardViewModel.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/dashboard/DashboardViewModel.kt) |
-| Dashboard, Wallets and Reports presentation | Native Compose screens consume the current finance state. Reports aggregate available personal entries; they do not claim financial API synchronization or incorporate group debt into personal wallet balances. | [`ui/dashboard/DashboardScreen.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/dashboard/DashboardScreen.kt), [`ui/wallets/WalletScreens.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/wallets/WalletScreens.kt), [`ui/reports/ReportScreens.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/reports/ReportScreens.kt) |
-| PA4 group presentation | `ServerGroupFlow` dispatches online routes into shared group forms/detail screens. `GroupFlow` retains device-ledger routes. Expense forms, member management, debt details and settlement confirmation are reusable native composables. | [`groups/ServerGroupFlow.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/groups/ServerGroupFlow.kt), [`ui/groups/GroupScreens.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/groups/GroupScreens.kt), [`ui/groups/GroupExpenseForm.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/groups/GroupExpenseForm.kt), [`ui/groups/DebtScreens.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/groups/DebtScreens.kt) |
-| Online Groups adapter/controller | `ServerGroups` is a coroutine-based controller/adapter, **not** a ViewModel or separate Retrofit repository. `StateFlow<ServerGroupSnapshot>` publishes complete server group/expense/payment snapshots, categories, member balances, debt plans and loading/busy/error state. It maps each group's caller member UUID to the UI alias `me`. | [`groups/ServerGroups.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/groups/ServerGroups.kt) |
-| Authentication and protected requests | `AuthRepository` is the account boundary; `HttpAuthRepository` implements real account operations and serialized protected group requests. `UnavailableAuthRepository` refuses account operations when no endpoint is configured. | [`auth/AuthRepository.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/AuthRepository.kt), [`auth/HttpAuthRepository.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/HttpAuthRepository.kt) |
-| HTTP transport | `AccountHttp` performs bounded JSON request/response I/O on `Dispatchers.IO`, applies timeouts, supplies the Bearer token and disables redirects. Groups list arrays and object responses are decoded explicitly. | [`auth/AccountHttp.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/AccountHttp.kt) |
-| Session storage | `AuthSessionStore` holds access/refresh credentials only in process memory. Family checks reject late results after an account/session change; repository refresh is serialized. Credentials are redacted from diagnostic object strings. | [`auth/AuthSession.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/AuthSession.kt), [`auth/HttpAuthRepository.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/HttpAuthRepository.kt) |
-| Device-group persistence | `GroupLedgerPersistence` exposes `GroupStorageState`, loads the selected workspace, serializes writes and restores the previous ledger on write failure. `FileGroupLedgerStore` validates and stores versioned JSON through `AtomicFile` in app-private no-backup storage. | [`ui/GroupLedgerPersistence.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/GroupLedgerPersistence.kt), [`data/GroupLedgerStore.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/data/GroupLedgerStore.kt) |
-| Financial rules and preview | `GroupFinance.kt` validates fields, allocates integer VND and simplifies local debts; `GroupRecordEdits.kt` governs local corrections/removals. `ServerSplit.kt` mirrors the backend's largest-remainder preview. Online balances and transfer suggestions are read from the server. | [`domain/GroupFinance.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/domain/GroupFinance.kt), [`ui/GroupRecordEdits.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/ui/GroupRecordEdits.kt), [`groups/ServerSplit.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/groups/ServerSplit.kt) |
-| Local profile extras | `LocalProfileStore` stores account-scoped preferences and private avatar files; supported name/phone fields use account APIs, while birthday, bio and avatar remain device-only. This store does not persist login credentials. | [`auth/LocalProfileStore.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/LocalProfileStore.kt), [`auth/UserAvatar.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/auth/UserAvatar.kt) |
-| Friends/invitation drafts | `PeopleController` publishes `PeopleUiState`. `DevicePeopleRepository` implements `PeopleRepository` with `connected=false` and atomic per-workspace drafts. Actual online token joins are handled by `ServerGroups`, not by silently activating this repository. | [`social/PeopleController.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/social/PeopleController.kt), [`social/PeopleRepository.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/social/PeopleRepository.kt) |
-| Bank-notification bookkeeping | System-bound `BankNotificationListener` accepts only approved new app notifications, parses supported VND candidates and writes `FileBankStore`. `BankReminder` posts a private tap-to-review reminder. `BankController` publishes `BankUiState`, confirms records and observes durable personal-ledger edits after enrollment. | [`bank/BankNotificationListener.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/bank/BankNotificationListener.kt), [`bank/BankController.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/bank/BankController.kt), [`bank/BankStore.kt`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/app/src/main/java/com/finsync/bank/BankStore.kt) |
+| Client / Layer | Component(s) | Responsibility and Public State | Source Module(s) |
+| :--- | :--- | :--- | :--- |
+| **Android Root & Auth** | `MainActivity`, `AuthViewModel`, `AuthController`, `AuthHost`, `ProfileScreens`, `AuthSessionStore`, `HttpAuthRepository`, `AccountHttp` | Provides `LocalPeopleController`, `LocalServerGroups`, `LocalPersonalAccount`, `LocalAiAccount`; manages login, registration, password reset, serialized token refresh, and in-memory token isolation (`AuthSessionStore`). | `MainActivity.kt`, `auth/*.kt` |
+| **Android Navigation & Dashboard** | `FinSyncApp`, `DashboardScreen`, `DashboardViewModel`, `DashboardMapping`, `OverviewBudgetRing`, `OverviewTrend` | Coordinates 4 destinations (`Overview`, `Wallets`, `Groups`, `Reports`) with `rememberSaveable` routes and live/fallback financial state bindings. | `ui/FinSyncApp.kt`, `ui/dashboard/*.kt` |
+| **Android Personal Wallets, Txns & Transfers** | `ServerPersonalFlow`, `ServerPersonal` (`PersonalApi`), `WalletScreens`, `TransactionScreens`, `TransferScreens` | Connects Retrofit/OkHttp endpoints for `wallets` (archive/edit/VND), `transactions` (`POST`/`PATCH`/`DELETE`/`undo` 7s), `transfers`, and sync reload. | `ui/wallets/ServerPersonal.kt`, `ServerPersonalFlow.kt`, `WalletScreens.kt`, `ui/transactions/*.kt` |
+| **Android Budgets, Goals & Exports** | `ServerReportEntry`, `LiquidReportsHome`, `AnalyticsScreen`, `ReportScreens` | Binds live `/api/v1/budgets`, `/api/v1/savings-goals/**` (`contributions`), `/api/v1/reports/**`, and `.pdf`/`.xlsx` document creation via Android Storage Access Framework (`ServerExportScreen`). | `ui/reports/ServerReportEntry.kt`, `AnalyticsScreen.kt`, `ReportScreens.kt` |
+| **Android AI Advisor** | `AiAdvisorScreen` (`LocalAiAccount`) | Requests/renders stored or fresh monthly analysis (`POST/GET /api/v1/ai/analyses`), shows `AI` / `BASIC` source badges, anomaly findings, goal health, and confirms selective monthly budget application (`POST /api/v1/ai/analyses/{id}/apply`). | `ui/reports/AiAdvisorScreen.kt` |
+| **Android Groups & On-Device Ledger** | `ServerGroupFlow`, `ServerGroups`, `ServerSplit`, `GroupScreens`, `GroupExpenseForm`, `DebtScreens`, `FinanceViewModel`, `GroupLedgerPersistence`, `FileGroupLedgerStore`, `PeopleController` | Renders `Server groups` API integration alongside debug/offline `On this device` ledger (`AtomicFile` JSON) and local friend drafts (`DevicePeopleRepository`). | `groups/*.kt`, `ui/groups/*.kt`, `ui/FinanceViewModel.kt`, `ui/GroupLedgerPersistence.kt`, `social/*.kt` |
+| **Admin Web Container** | `main.tsx`, `App`, `Overview`, `Users`, `Categories`, `ExchangeRates`, `AdminApi` (`src/admin-web/src/`) | Enforces `ADMIN_WEB` login, keeps access/refresh tokens strictly in JS memory, auto-refreshes `401` once before forced sign-out, renders user lock/unlock dialogs (with reason), category CRUD + optimistic `@Version` + archive/restore, and `USD/VND` reference FX history. | `src/admin-web/src/{main.tsx,App.tsx,screens.tsx,api.ts,styles.css}` |
 
 #### C.6.2. State ownership, navigation and lifetime
+Mobile follows strict unidirectional data flow (`AuthViewModel` / `FinanceViewModel` / remembered `ServerGroups` & `ServerPersonal` coroutine controllers). Credentials remain strictly in memory (`AuthSessionStore` on Mobile, private class fields in `AdminApi` on Web) and never leak into local device files (`LocalProfileStore`, `FileGroupLedgerStore`). Obsolete PA4 notification-capture listeners (`bank/`) were removed in `b17c7bb`.
 
-The UI follows unidirectional data flow: native input invokes a controller/ViewModel action; validation and I/O complete outside composable rendering; a new state snapshot is published; observing composables recompose. Activity ViewModels use lifecycle scopes. Remembered controllers use their existing Compose scopes, and `MainActivity` keys workspace-bound objects by the current account/device identity. Repository callbacks and session-family checks prevent old-account responses being applied to another login.
-
-`FinSyncApp` uses `rememberSaveable`, a saveable-state holder and explicit string routes; it does not use a Navigation Compose `NavController`. Form drafts are UI-local state. Financial input fields use numeric keyboards and the shared keyboard-safe `FeaturePage` action area. Leaving dirty forms requests confirmation. Loading, validation, empty, error/Retry and success feedback are driven by the state of the actual local or remote operation, rather than a simulated success delay.
-
-Local durable files survive an Activity/ViewModel restart. Process-memory sessions and in-memory-only finance state are not promised to survive process death. The bank journal persists personal wallets/entries/categories/transfers after explicit enrollment; budgets/goals retain their earlier behavior. The diagram therefore shows neither Room nor a universal persistent finance database.
-
-#### C.6.3. Online group-expense request and update sequence
-
-1. After real account login, `MainActivity` provides `ServerGroups` backed by the same `HttpAuthRepository`. Entering Server groups loads groups, current categories, every expense page, settlements and server debt summaries. A complete `ServerGroupSnapshot` is published only after these reads succeed. No local group is automatically uploaded or merged.
-2. The shared expense form validates title, whole-VND amount, date, payer, participants and split inputs. Its online preview calls `serverSplit`; Equal/Percentage/Shares rounding follows the backend's largest-remainder and participant-order rules. On this device retains its original payer-remainder rule. The final online record uses the server's returned allocation.
-3. Save sends `/api/v1/groups/{id}/expenses` through `groupRequest` with a stable UUID `requestId`, the server category/member UUIDs and split inputs. A successful mutation is followed by an authoritative reload. Reusing the same request ID protects expense/payment retries from creating duplicates.
-4. The repository serializes token refresh and checks session family around protected responses. `AccountHttp` performs network I/O on `Dispatchers.IO`; response failure is mapped to a safe UI error. A successful write followed by failed refresh is reported as **Saved on server / Refresh**, not silently posted again. Uncertain non-idempotent create/member/join requests require refresh before retry.
-
-The debug endpoint defaults to `http://10.0.2.2:8080` for the emulator. The base URL is configurable; release has no default account endpoint and configured release endpoints must use HTTPS. Diagram URLs describe the development setup, not a deployed production service.
-
-#### C.6.4. Debt settlement and device-ledger boundaries
-
-Online Balances displays the API's `memberBalances` and `simplifiedTransfers`; it does not reconstruct them using local payer rounding. A user records an already completed outside-app payment, reviews a full/partial amount and date, then confirms. The client posts `/settlements` with a stable request ID and reloads server balances/history. Recording a settlement does not initiate or verify a money transfer and does not reduce a personal FinSync wallet automatically.
-
-Device-group actions instead pass through `FinanceViewModel` → `GroupLedgerPersistence` → `FileGroupLedgerStore`. A failed write restores the previous displayed ledger, retains the form and allows retry. Workspace isolation and validated atomic files protect other accounts and prior saved data. Local expense/payment corrections, confirmed removals and Undo remain supported independently of the online API.
-
-#### C.6.5. Implemented states, limits and verification evidence
-
-| Situation | Implemented behavior |
-| --- | --- |
-| First use / no matching groups or expenses | Native empty state and create/add action; no fabricated server records. |
-| Loading / saving | Progress and busy state; guarded submission. State is not declared saved before the operation succeeds. |
-| Invalid amount, date, allocation or member name | Field/form validation blocks the invalid operation; Backend validates remote permissions and outstanding debt again. |
-| Network/service failure or expired session | Safe error and explicit retry/sign-in guidance. Online mode does not silently fall back to a device ledger or queue mutations offline. |
-| Disk read/write failure | Device ledger Retry, write rollback and corrupt-file protection; saved data is not replaced by an empty success state. |
-| Notification permission denied | The bank setup remains explicit; capture/reminders require their separate user grants. Pending bookkeeping is not a bank sync. |
-| Successful write | Updated server snapshot or durable local state plus confirmation/snackbar; local deletion can expose Undo. |
-| Unsupported server operations | Online expense/payment edit/delete/Undo and guest rename/restore are not advertised as functional. Friends/email remain unsent drafts; online single-use invitation tokens use the actual API. Only VND groups are supported. |
-
-The integration baseline built successfully with **98/98 Android JVM tests**. The broad Pixel 7 run passed 14/15 UI cases; the remaining auth/profile automation case and both affected live-group cases subsequently passed **3/3** after test-input stabilization and the server amount-reading correction. All 15 distinct scenarios passed across the broad and targeted runs. The preceding lint run had 0 errors, 38 warnings and 3 hints. Backend tests passed 21/21. Live Android tests verified four split modes, token invitations between accounts, access isolation, idempotency, native partial payment, server reload and unchanged personal-ledger data; local regressions covered persistence, rollback, corrections/Undo and 320dp/150% section labels.
-
-Source tests: `ServerSplitTest.kt`, `ServerGroupIntegrationTest.kt`, `GroupFinanceTest.kt`, `GroupLedgerPersistenceTest.kt`, `DeviceGroupLedgerTest.kt`, `GroupCompletionTest.kt` and `AuthBackendIntegrationTest.kt`. Detailed runtime/evidence references are in [`PA4_BACKEND_INTEGRATION.md`](https://github.com/pdtLong2929/FinSync/blob/66bb585/src/mobile/PA4_BACKEND_INTEGRATION.md). Tests used isolated QA fixtures and an actual separate PostgreSQL database; they do not certify bank transfers, production deployment, full TalkBack, API 26 or all device sizes.
+#### C.6.3. Implemented states, limits and verification evidence
+Both clients handle loading, empty, field-validation, optimistic concurrency (`409`), rate-limit (`429`), over-income confirmation (`422`), and network/session failure states cleanly. Verification spans PA4 Build 2 Android QA (`98/98` JVM tests + `15` UI scenarios in Part E.6), PA5 Android release verification (`22bcf7f`, `08336b0`, `10a26af`), Playwright E2E checks in `src/admin-web/tests/`, and `64/64` Spring Boot tests against live PostgreSQL 16 and Redis 7.
 
 ### C.7. Code-to-Architecture Conformance Audit (Zero-Penalty Guarantee)
-> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Nguyen Le Duc Nhat (24120403)*
+> *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Ngo Thai Hoa (24120051) | Edited by: Ngo Thai Hoa (24120051)*
 
-To guarantee zero grading penalty under PA4 Specification Warning (*"Any inconsistency between the documented architecture and the source code will result in a grade penalty"*):
-* **100% Container Traceability:** All 5 containers in `C.1`/`C.2` correspond directly to `src/mobile/`, `src/backend/`, and services `init-secrets`, `backend`, `postgres`, and `redis` in `docker-compose.yml`.
-* **100% Backend Component Traceability:** All 7 controllers (`AuthController`, `UserController`, `CategoryController`, `GroupController`, `GroupFundController`, `GroupExpenseController`, `DebtSettlementController`), 10 service/engine classes (`AccountServiceImpl`, `GroupServiceImpl`, `GroupFundServiceImpl`, `GroupExpenseServiceImpl`, `DebtSettlementServiceImpl`, `GroupAccessSupport`, `ExpenseSplitCalculator`, `DebtSimplificationEngine`, `MoneyValidation`, `IdempotencySupport`), and 11 repositories map 1-to-1 to `.java` files in `src/backend/src/main/java/com/finsync/`.
-* **100% Schema Traceability:** All 11 active relational tables (`users`, `auth_sessions`, `categories`, `groups`, `group_members`, `group_invitations`, `group_wallets`, `group_fund_entries`, `group_expenses`, `group_expense_splits`, `settlements`) are created deterministically by Flyway migrations `V1`–`V3` and validated on startup via `spring.jpa.hibernate.ddl-auto=validate`.
-* **Zero Phantom Components:** Planned PA5 modules (React Admin Web, FastAPI AI Advisory Service, Kafka, S3) are excluded from C4 L2/L3 runtime diagrams until implemented.
+Audited directly against `origin/main` (`10a26af`) to guarantee zero discrepancies in the final consolidated package:
+* **100% Container & Client Traceability:** All **7** runtime nodes in `C.1`/`C.2` correspond 1-to-1 to `src/mobile/`, `src/admin-web/`, `src/ai-service/`, `src/backend/`, and `docker-compose.yml` (`init-secrets`, `postgres`, `redis`, `backend`, `ai-service`).
+* **100% Backend Component Traceability:** All **17** REST controllers, **17** service interfaces (`service/*.java`), **32** implementation/engine/math/support classes (`service/impl/*.java`), **23** domain entity classes (excluding `BaseEntity`), and **23** JPA repositories map 1-to-1 to `src/backend/src/main/java/com/finsync/`.
+* **100% Schema Traceability:** All **23** relational tables are created deterministically by Flyway migrations `V1`–`V10` and validated on startup via `spring.jpa.hibernate.ddl-auto=validate`.
+* **Zero Phantom or Stale Components:** Obsolete/unimplemented items from earlier PA3–PA4 planning (`Google OAuth2`, `BankNotificationListener`, `FileSystemReceiptStorage`, `AWS S3`, `TailwindCSS`, `Axios`, `JJWT`) are excluded from active C4 L1–L3 and Deployment diagrams.
 
 ---
 
 ## Part D — Infrastructure Deployment Diagram
-> *Performed by: Vuong Dac Gia Khiem (24120342) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Vuong Dac Gia Khiem (24120342)*
+> *Performed by: Vuong Dac Gia Khiem (24120342) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
 **Section Weight:** 5 points.  
-**Requirement:** Map containers from Section C onto execution nodes, network ports, and communication protocols.
+**Requirement:** Map containers from Section C onto execution nodes, network ports, and communication protocols (synchronized with `main` `10a26af`; Mermaid source: [deployment-topology.mmd](../PA5/screenshots/c4/deployment-topology.mmd)).
 
 ### D.1. Physical & Logical Deployment Diagram
-> *Performed by: Vuong Dac Gia Khiem (24120342) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Vuong Dac Gia Khiem (24120342)*
+> *Performed by: Vuong Dac Gia Khiem (24120342) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
 ```mermaid
 flowchart TD
-    subgraph ClientNode["User Client Device (Android Mobile Device / Emulator)"]
-        MobileAppRuntime["Android OS Runtime (API 34)<br/>Artifact: finsync-mobile-app.apk"]
+    subgraph MobileNode["Mobile Client Node (Android API 26–37 / Pixel Emulator)"]
+        MobileApp["FinSync Android APK<br/>Kotlin 2.2.10 · Jetpack Compose · Retrofit 2.11.0"]
     end
 
-    subgraph HostNode["Docker Compose Execution Host (Development / Server Machine)"]
-        subgraph DockerNetwork["Internal Bridge Network: finsync-network"]
-            subgraph AppNode["Spring Boot Server Container"]
-                AppProcess["OpenJDK 21 Runtime<br/>Process: finsync-backend.jar<br/>Listening: Port 8080"]
-            end
+    subgraph WebNode["Admin Browser / Vite Frontend Node (Node 22+ / Browser)"]
+        AdminSPA["Admin Web Portal SPA (src/admin-web)<br/>React 19.2.0 · TypeScript 5.9.3 · Port 5173 (dev proxy)"]
+    end
 
-            subgraph DbNode["PostgreSQL Container"]
-                DbProcess["PostgreSQL 16 Engine<br/>Storage: pgdata volume<br/>Listening: Port 5432"]
-            end
+    subgraph HostNode["Docker Compose Execution Host (docker-compose.yml)"]
+        subgraph DockerNetwork["Docker Compose Internal Bridge Network"]
+            SecretsInit["init-secrets Container<br/>alpine:3.21 (one-shot)<br/>Volume: demo_secrets (/run/finsync/*)"]
 
-            subgraph CacheNode["Redis Container"]
-                CacheProcess["Redis 7.2 Alpine Server<br/>Listening: Port 6379"]
-            end
+            BackendProc["backend Container<br/>eclipse-temurin:21-jre-alpine (/app/app.jar)<br/>Spring Boot 4.1.1 API<br/>Bound: 127.0.0.1:8080 -> 8080"]
+
+            AiProc["ai-service Container<br/>python:3.12-slim + Uvicorn<br/>FastAPI 0.2.0<br/>Bound: 127.0.0.1:8001 -> 8001"]
+
+            PgProc["postgres Container<br/>postgres:16-alpine (Port 5432 internal)<br/>Volume: demo_postgres_data (23 Tables)"]
+
+            RedisProc["redis Container<br/>redis:7-alpine (Port 6379 internal)<br/>Volume: demo_redis_data (AOF + noeviction)"]
         end
     end
 
-    subgraph CloudServices["External Cloud Node"]
-        GeminiCloud["Google Gemini AI Platform"]
+    subgraph ExternalCloud["External Third-Party Providers"]
+        GeminiCloud["Google Gemini API (gemini-2.5-flash)<br/>or OpenAI-compatible Endpoint (HTTPS :443)"]
+        SmtpHost["Optional SMTP Relay<br/>Password Reset Notifications"]
     end
 
-    MobileAppRuntime -->|"HTTPS / REST (JSON)<br/>Port 8080 (or 10.0.2.2:8080 on Emulator)"| AppProcess
-    AppProcess -->|"JDBC / TCP (SQL)<br/>Port 5432 (Internal network)"| DbProcess
-    AppProcess -->|"RESP / TCP<br/>Port 6379 (Internal network)"| CacheProcess
-    AppProcess -->|"Outbound HTTPS (Port 443)"| GeminiCloud
+    MobileApp -->|"HTTP REST JSON (10.0.2.2:8080 / HTTPS prod)"| BackendProc
+    AdminSPA -->|"HTTP REST JSON (127.0.0.1:5173 -> :8080)"| BackendProc
+    SecretsInit -.->|"Read-only Secret Files"| BackendProc
+    SecretsInit -.->|"DB_PASSWORD"| PgProc
+    SecretsInit -.->|"AI_SERVICE_TOKEN"| AiProc
+    BackendProc -->|"JDBC / TCP :5432 (Internal)"| PgProc
+    BackendProc -->|"RESP / TCP :6379 (Internal)"| RedisProc
+    BackendProc -->|"HTTP JSON + X-Internal-Token (ai-service:8001)"| AiProc
+    AiProc -->|"HTTPS :443 (PII-Stripped Payloads)"| GeminiCloud
+    BackendProc -.->|"SMTP (Optional)"| SmtpHost
 ```
 
 ### D.2. Deployment Node Specifications & Container Mapping
-> *Performed by: Vuong Dac Gia Khiem (24120342) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Vuong Dac Gia Khiem (24120342)*
+> *Performed by: Vuong Dac Gia Khiem (24120342) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-| Execution Node | Environment / OS | Containers / Artifacts Running | Host & Container Port Bindings |
+| Execution Node / Service | Runtime Image / Environment | Artifact / Process Running | Host & Container Port Bindings / Storage |
 | :--- | :--- | :--- | :--- |
-| **Client Device** | Android 14 / Pixel 7 Emulator | `finsync-mobile.apk` native application | Outbound port 8080. |
-| **Docker Engine Host** | Ubuntu 22.04 LTS / Windows Docker Desktop | Docker Compose v2 environment (`finsync-network`) | Internal bridge networking. |
-| **App Node** | Eclipse Temurin 21 Container | `finsync-backend.jar` Spring Boot server | `8080:8080` (Exposed to host). |
-| **Database Node** | PostgreSQL 16 Official Container | PostgreSQL RDBMS instance + Flyway migrations | `5432:5432` (Exposed for inspection). |
-| **Cache Node** | Redis 7.2 Alpine Container | Redis In-Memory server | `6379:6379` (Internal to network). |
+| **Android Mobile Device** | Android API `26`–`37` / Pixel Emulator | FinSync Kotlin Compose APK (`app`) | Outbound HTTP REST (`10.0.2.2:8080` emulator / HTTPS release) |
+| **Admin Browser / Vite Host** | Node `22.12+` / Chromium Browser | `src/admin-web` React SPA (`vite`) | `127.0.0.1:5173` (dev proxy `/api/v1 -> 127.0.0.1:8080`) |
+| **`init-secrets`** | `alpine:3.21` (`restart: "no"`) | Shell bootstrap generating 256-bit `DB_PASSWORD`, `JWT_SECRET`, `AI_SERVICE_TOKEN` | Named volume `demo_secrets` (`chmod 400`, UID `10001`, mounted `/run/finsync:ro`) |
+| **`backend`** | `eclipse-temurin:21-jre-alpine` (`appuser`) | `/app/app.jar` (Spring Boot `4.1.1`) | Host `127.0.0.1:8080 -> 8080/tcp` (`${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8080}`) |
+| **`ai-service`** | `python:3.12-slim` (`appuser`) | `uvicorn app.main:app` (`FastAPI 0.2.0`) | Host `127.0.0.1:8001 -> 8001/tcp` (internal URL `http://ai-service:8001`) |
+| **`postgres`** | `postgres:16-alpine` | PostgreSQL 16 (`FinSync` DB, Flyway `V1`–`V10`) | Internal `5432/tcp` only; volume `demo_postgres_data` |
+| **`redis`** | `redis:7-alpine` (`--appendonly yes --maxmemory-policy noeviction`) | Redis 7 (`TokenBlacklist` & Lua `AiRateLimiter`) | Internal `6379/tcp` only; volume `demo_redis_data` |
 
 ### D.3. Network Protocols, Security Boundaries, and Port Bindings
-> *Performed by: Vuong Dac Gia Khiem (24120342) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Vuong Dac Gia Khiem (24120342)*
+> *Performed by: Vuong Dac Gia Khiem (24120342) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-<!-- TODO: [Khiem] Provide detailed explanation of internal network security, environment variables (.env), and Docker Compose network boundaries. -->
+1. **Secret Injection & Least-Privilege Containers:** `init-secrets` runs before `postgres`, `backend`, and `ai-service`, writing `DB_PASSWORD`, `JWT_SECRET`, and `AI_SERVICE_TOKEN` into `demo_secrets` owned by UID `10001` (`chmod 400`). Spring Boot ingests them via `SPRING_CONFIG_IMPORT=configtree:/run/finsync/`, `postgres` reads `POSTGRES_PASSWORD_FILE`, and `backend` + `ai-service` run as non-root `appuser` (`10001`). Runtime provider keys (`GEMINI_API_KEY`, `FINSYNC_AI_API_KEY`, `FINSYNC_AI_PROVIDER_URL`, `FINSYNC_BOOTSTRAP_ADMIN_*`, `CORS_ALLOWED_ORIGINS`, `AI_DAILY_LIMIT`) stay exclusively in local `.env` / shell environment outside Git.
+2. **Loopback Host Exposure vs. Internal Bridge Isolation:** Only `backend` (`127.0.0.1:8080`) and `ai-service` (`127.0.0.1:8001` for `/health` and QA) bind loopback host ports by default. `postgres` (`5432`) and `redis` (`6379`) remain isolated inside Docker Compose's bridge network with `service_healthy` dependency gating (`pg_isready` and `redis-cli ping`).
+3. **CORS & Transport Boundary:** In local dev, Android emulator accesses `http://10.0.2.2:8080` while Admin Web connects via Vite proxy (`http://localhost:5173` / `127.0.0.1:5173` allowed in `SecurityConfig` CORS). External release deployments require TLS/HTTPS termination. Internal AI traffic (`backend -> ai-service`) passes only de-identified `CAT_*`/`GOAL_*` JSON guarded by `X-Internal-Token` (`hmac.compare_digest`), and external LLM HTTPS egress occurs exclusively from `ai-service`.
 
 ---
 
@@ -573,6 +523,7 @@ flowchart TD
 > *Performed by: Nguyen Le Duc Nhat (24120403) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Nguyen Le Duc Nhat (24120403)*
 
 **Section Weight:** 30 points.  
+**Historical Scope Note:** Part E documents the Sprint 4 **Build 2** delivery on `feat/pa4-group-expense-debt` (`66bb585`) using [`specs/002-group-expense-debt-simplification/`](../../specs/002-group-expense-debt-simplification/spec.md). All Build 3 / **PA5** expansions (`V4`–`V10`, personal finance, Admin Web, AI service, and PA5 Android integration on `main` `10a26af`) are delivered under [`specs/003-personal-finance-admin-ai/`](../../specs/003-personal-finance-admin-ai/spec.md) and reconciled in [`PA/PA5/Changes.md`](../PA5/Changes.md).  
 **Mandatory Deliverables:** End-to-end full-stack implementation, Spec Kit SDD artifacts, automated testcases, narrated video demo in English.
 
 ### E.1. Selected Functional Groups and Scope Rationale

@@ -1,0 +1,59 @@
+flowchart TD
+    subgraph SpringBootApp["Spring Boot REST API Server (com.finsync — Port 8080)"]
+        subgraph SecurityErrorLayer["Config, Security & Exception Layer"]
+            SecConfig["SecurityConfig & AdminBootstrapRunner & OpenApiConfig<br/>[Stateless FilterChain, BCrypt(12), CORS, ROLE_ADMIN Seed, SpringDoc 3.0.2]"]
+            JwtFilter["JwtAuthenticationFilter & JwtTokens & SessionValidator<br/>[Nimbus HS256 JWT + Live Postgres Session/Role Verification]"]
+            Blacklist["TokenBlacklist<br/>[Redis auth:deny:access:jti]"]
+            ExHandler["ApiExceptionHandler & ApiException & ApiErrorWriter<br/>[Standardized ErrorBody JSON]"]
+        end
+
+        subgraph ControllerLayer["REST Controller Layer — 17 Controllers (/api/v1)"]
+            AccCtrl["AuthController (/auth/*)<br/>UserController (/users/me)<br/>NotificationController (/notifications/*)"]
+            PersCtrl["WalletController (/wallets/*)<br/>WalletTransferController (/transfers)<br/>PersonalTransactionController (/transactions/*)"]
+            PlanCtrl["BudgetController (/budgets/*)<br/>SavingsGoalController (/savings-goals/*)<br/>ExchangeRateController (/exchange-rates/*)"]
+            GrpCtrl["CategoryController · GroupController<br/>GroupFundController · GroupExpenseController (/remind)<br/>DebtSettlementController"]
+            GovCtrl["ReportController (/reports/*)<br/>AdminController (/admin/*)<br/>AiAdvisoryController (/ai/analyses/*)"]
+        end
+
+        subgraph ServiceLayer["Business Services, Math & Domain Engines (17 Interfaces / 32 Impl Classes)"]
+            AccSvc["AccountServiceImpl · SmtpPasswordResetNotifier<br/>NotificationServiceImpl · NotificationEmitter"]
+            PersSvc["WalletServiceImpl · WalletTransferServiceImpl<br/>PersonalTransactionServiceImpl · PersonalBalanceSupport"]
+            PlanSvc["BudgetServiceImpl · SavingsGoalServiceImpl · BudgetAndSavingsMath<br/>ExchangeRateServiceImpl · ExchangeRateMath"]
+            GrpSvc["GroupServiceImpl · GroupFundServiceImpl · GroupExpenseServiceImpl<br/>DebtSettlementServiceImpl · GroupAccessSupport<br/>ExpenseSplitCalculator · DebtSimplificationEngine<br/>IdempotencySupport · MoneyValidation"]
+            GovSvc["ReportServiceImpl · ReportAnalyticsMath · ReportExportSupport (PDF/XLSX)<br/>AdminServiceImpl · AdminAuditSupport<br/>AiAdvisoryServiceImpl · AiAdvisoryEngine · AiRateLimiter · HttpAiAdvisoryClient"]
+        end
+
+        subgraph RepositoryLayer["Data Access Layer — 23 Spring Data JPA Repositories"]
+            AccRepos["User · AuthSession · PasswordResetToken · Notification"]
+            PersRepos["PersonalWallet · PersonalTransaction · TransactionAttachment · WalletTransfer"]
+            PlanRepos["Budget · SavingsGoal · SavingsContribution · ExchangeRate"]
+            GrpRepos["Category · ExpenseGroup · GroupMember · GroupInvitation<br/>GroupWallet · GroupFundEntry · GroupExpense · GroupExpenseSplit · Settlement"]
+            GovRepos["AdminAuditLog · AiAnalysis"]
+        end
+    end
+
+    SecConfig --> JwtFilter
+    JwtFilter --> Blacklist
+    JwtFilter --> AccCtrl
+    JwtFilter --> PersCtrl
+    JwtFilter --> PlanCtrl
+    JwtFilter --> GrpCtrl
+    JwtFilter --> GovCtrl
+
+    AccCtrl --> AccSvc
+    PersCtrl --> PersSvc
+    PlanCtrl --> PlanSvc
+    GrpCtrl --> GrpSvc
+    GovCtrl --> GovSvc
+
+    AccSvc --> AccRepos
+    PersSvc --> PersRepos
+    PlanSvc --> PlanRepos
+    GrpSvc --> GrpRepos
+    GovSvc --> GovRepos
+    GrpCtrl --> AccSvc
+    PersSvc --> AccSvc
+    PlanSvc --> PersSvc
+    GovSvc --> PersRepos
+    GovSvc --> PlanRepos
+    GovSvc --> GrpRepos

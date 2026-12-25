@@ -1,0 +1,50 @@
+flowchart TB
+    subgraph Mobile["Android Application Container · com.finsync · Kotlin 2.2.10 / Compose BOM 2026.02.01 / Material 3"]
+        Entry["MainActivity<br/>Composition Root & Local* Providers"]
+        AuthUI["AuthHost / AuthScreens / ProfileScreens<br/>Account, Password Reset & Profile UI"]
+        Shell["FinSyncApp<br/>Overview · Wallets · Groups · Reports"]
+
+        PersonalUI["ServerPersonalFlow / WalletScreens<br/>TransactionScreens / TransferScreens"]
+        ReportUI["ServerReportEntry / LiquidReportsHome<br/>AnalyticsScreen / Export / Budgets / Goals"]
+        AiUI["AiAdvisorScreen<br/>On-demand AI Analysis & Budget Apply"]
+        GroupUI["ServerGroupFlow / GroupScreens<br/>GroupExpenseForm / DebtScreens"]
+
+        AuthState["AuthViewModel / AuthController<br/>AuthUiState"]
+        PersonalState["ServerPersonal (Retrofit PersonalApi)<br/>Live Wallets, Txns (7s Undo), Budgets, Goals, Export"]
+        GroupState["ServerGroups & ServerSplit<br/>ServerGroupSnapshot & Split Preview"]
+        LocalState["FinanceViewModel & GroupLedgerPersistence<br/>On-device Fallback Ledger & PeopleController"]
+
+        Account["HttpAuthRepository & AuthSessionStore<br/>Protected HTTP, Refresh Serialization & Memory Session"]
+        HTTP["AccountHttp (HttpURLConnection)<br/>& Retrofit / OkHttp Client"]
+        Files[("App-private no-backup files<br/>FileGroupLedgerStore, LocalProfileStore & People Drafts")]
+
+        Entry --> AuthUI
+        Entry --> Shell
+        AuthUI --> AuthState
+        AuthState --> Account
+        Shell --> PersonalUI
+        Shell --> ReportUI
+        Shell --> AiUI
+        Shell --> GroupUI
+        Shell --> LocalState
+        PersonalUI --> PersonalState
+        ReportUI --> PersonalState
+        PersonalState --> Account
+        GroupUI --> GroupState
+        GroupUI --> LocalState
+        GroupState --> Account
+        AiUI --> Account
+        LocalState --> Files
+        Account --> HTTP
+    end
+    API["Spring Boot REST API Container (:8080)"]
+    HTTP -->|"HTTP REST JSON + Bearer JWT · /api/v1"| API
+
+    classDef ui fill:#efeaff,stroke:#6b55a4,color:#17122d
+    classDef state fill:#e7f4fb,stroke:#39728b,color:#142e3b
+    classDef data fill:#eef5ed,stroke:#52754e,color:#20361e
+    classDef external fill:#f4f4f7,stroke:#696674,color:#25232c
+    class Entry,AuthUI,Shell,PersonalUI,ReportUI,AiUI,GroupUI ui
+    class AuthState,PersonalState,GroupState,LocalState state
+    class Account,HTTP,Files data
+    class API external

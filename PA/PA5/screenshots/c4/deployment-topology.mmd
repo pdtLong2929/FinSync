@@ -1,0 +1,38 @@
+flowchart TD
+    subgraph MobileNode["Mobile Client Node (Android API 26–37 / Pixel Emulator)"]
+        MobileApp["FinSync Android APK<br/>Kotlin 2.2.10 · Jetpack Compose · Retrofit 2.11.0"]
+    end
+
+    subgraph WebNode["Admin Browser / Vite Frontend Node (Node 22+ / Browser)"]
+        AdminSPA["Admin Web Portal SPA (src/admin-web)<br/>React 19.2.0 · TypeScript 5.9.3 · Port 5173 (dev proxy)"]
+    end
+
+    subgraph HostNode["Docker Compose Execution Host (docker-compose.yml)"]
+        subgraph DockerNetwork["Docker Compose Internal Bridge Network"]
+            SecretsInit["init-secrets Container<br/>alpine:3.21 (one-shot)<br/>Volume: demo_secrets (/run/finsync/*)"]
+
+            BackendProc["backend Container<br/>eclipse-temurin:21-jre-alpine (/app/app.jar)<br/>Spring Boot 4.1.1 API<br/>Bound: 127.0.0.1:8080 -> 8080"]
+
+            AiProc["ai-service Container<br/>python:3.12-slim + Uvicorn<br/>FastAPI 0.2.0<br/>Bound: 127.0.0.1:8001 -> 8001"]
+
+            PgProc["postgres Container<br/>postgres:16-alpine (Port 5432 internal)<br/>Volume: demo_postgres_data (23 Tables)"]
+
+            RedisProc["redis Container<br/>redis:7-alpine (Port 6379 internal)<br/>Volume: demo_redis_data (AOF + noeviction)"]
+        end
+    end
+
+    subgraph ExternalCloud["External Third-Party Providers"]
+        GeminiCloud["Google Gemini API (gemini-2.5-flash)<br/>or OpenAI-compatible Endpoint (HTTPS :443)"]
+        SmtpHost["Optional SMTP Relay<br/>Password Reset Notifications"]
+    end
+
+    MobileApp -->|"HTTP REST JSON (10.0.2.2:8080 / HTTPS prod)"| BackendProc
+    AdminSPA -->|"HTTP REST JSON (127.0.0.1:5173 -> :8080)"| BackendProc
+    SecretsInit -.->|"Read-only Secret Files"| BackendProc
+    SecretsInit -.->|"DB_PASSWORD"| PgProc
+    SecretsInit -.->|"AI_SERVICE_TOKEN"| AiProc
+    BackendProc -->|"JDBC / TCP :5432 (Internal)"| PgProc
+    BackendProc -->|"RESP / TCP :6379 (Internal)"| RedisProc
+    BackendProc -->|"HTTP JSON + X-Internal-Token (ai-service:8001)"| AiProc
+    AiProc -->|"HTTPS :443 (PII-Stripped Payloads)"| GeminiCloud
+    BackendProc -.->|"SMTP (Optional)"| SmtpHost

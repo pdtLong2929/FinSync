@@ -1,0 +1,30 @@
+flowchart TB
+    subgraph AdminWeb["Admin Web Portal Container · src/admin-web · React 19.2.0 / TypeScript 5.9.3 / Vite 7.3.0"]
+        Boot["main.tsx<br/>ReactDOM createRoot Entrypoint"]
+        AppShell["App (App.tsx)<br/>Admin Sign-In Gate · Sidebar Navigation · Session Loss Notice"]
+        OverviewUI["Overview (screens.tsx)<br/>Non-private Platform & Access Telemetry Cards"]
+        UsersUI["Users (screens.tsx)<br/>Search, Status Filter & Lock/Unlock Modal with Mandatory Reason"]
+        CatUI["Categories (screens.tsx)<br/>Default Category Create, Edit, Archive & Restore"]
+        RatesUI["ExchangeRates (screens.tsx)<br/>USD/VND Reference Rate Updates & Append-Only History"]
+        Client["AdminApi (api.ts)<br/>Native fetch + In-Memory Token State + 401 Refresh & Forced Sign-Out"]
+
+        Boot --> AppShell
+        AppShell --> OverviewUI
+        AppShell --> UsersUI
+        AppShell --> CatUI
+        AppShell --> RatesUI
+        AppShell --> Client
+        OverviewUI --> Client
+        UsersUI --> Client
+        CatUI --> Client
+        RatesUI --> Client
+    end
+    API["Spring Boot REST API Container (:8080)<br/>/api/v1/auth/* & /api/v1/admin/** (ROLE_ADMIN)"]
+    Client -->|"HTTP REST JSON + Bearer JWT · Vite proxy /api/v1"| API
+
+    classDef ui fill:#efeaff,stroke:#6b55a4,color:#17122d
+    classDef state fill:#e7f4fb,stroke:#39728b,color:#142e3b
+    classDef external fill:#f4f4f7,stroke:#696674,color:#25232c
+    class Boot,AppShell,OverviewUI,UsersUI,CatUI,RatesUI ui
+    class Client state
+    class API external

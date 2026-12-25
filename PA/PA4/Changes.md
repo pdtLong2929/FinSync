@@ -241,15 +241,10 @@ This single `Changes.md` covers every revised section and supporting artifact in
 
 ---
 
-## 3. Pre-Submission Synchronization Checklist (Internal Release Gate)
-> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Pham Dinh Tieu Long (24120087) | Edited by: Ngo Thai Hoa (24120051)*
+## 3. Synchronization Closure & Continuation into PA5
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-*Note: This release checklist tracks remaining synchronization steps across `report.md` and Git branches prior to generating the final `PA4-Group04.zip` archive. Resolve and remove this section once all gates pass.*
+All internal release gates previously tracked in Section 3 (`SYNC-01`–`SYNC-05`) have been resolved as part of the consolidated **PA4 $\rightarrow$ PA5 architecture update** (`PA5-08`) targeting `main` (`10a26af`):
 
-| Gate ID | Synchronization Issue Detected | Required Action Before Packaging | Owner | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **SYNC-01** | **Branch divergence (`documentation` vs. `feat/pa4-group-expense-debt`):** Current `documentation` branch still holds an earlier `002-client-finance` snapshot (`pom.xml` Spring Boot `3.3.6`, `ai-service`, Flyway `V1`–`V7`), whereas `PA4/report.md` Parts C & E and `Changes.md` document `feat/pa4-group-expense-debt` (`66bb585`, Spring Boot `4.1.1`, `redis`, `init-secrets`, Flyway `V1`–`V3`). | Merge `feat/pa4-group-expense-debt` (and finalized `PA/PA4` docs) into the final submission branch so `src/` matches Parts C, D, E 100%, or update Parts B–E if a different code baseline is submitted. | Nhat; Long | Open |
-| **SYNC-02** | **Part A placeholders in [report.md](report.md):** Lines 91, 100–102, and 108–109 still contain `<!-- TODO: [Hoa] ... -->` and outdated references to `FB-01`–`FB-04` and `TI-01`–`TI-05`. | Replace `TODO`s in `report.md` Part A.1–A.3 with "No TA feedback received", complete `UC-CLI-10`/`11`/`12` summary rows, and reference `TI-01`–`TI-13`. | Hoa | Open |
-| **SYNC-03** | **Part B integration in [report.md](report.md):** Section B.2/B.3 still contains earlier draft text and `TODO` in B.4 (line 179), plus Spring Boot version discrepancy (`3.3.x` in B.2 vs `4.1.1` in C.2). | Embed finalized content from [tech-stack-specification.md](tech-stack-specification.md) and [c4-level1-system-context.md](c4-level1-system-context.md) into `report.md` Part B, aligning Spring Boot version with the merged `pom.xml`. | Hoa; Nhat | Open |
-| **SYNC-04** | **Part D Deployment alignment in [report.md](report.md):** Part D.1 draws `Google Gemini AI Platform` and `HTTPS`, whereas `feat/pa4-group-expense-debt` uses local HTTP on port `8080` and excludes `ai-service`, while Part D.3 still has a `TODO` (line 568). | Update Part D.1 to show `HTTP / REST (Port 8080)` for local Docker, align nodes with Part C (`init-secrets`, `backend`, `postgres`, `redis`), and complete Part D.3 narrative. | Khiem | Open |
-| **SYNC-05** | **Reviewer sign-off & final Section 3 cleanup:** All `Review outcome` fields (`TI-01`–`TI-13`) are now recorded as accepted on `2026-11-27`. | Remove Section 3 release gate table once `SYNC-01`–`SYNC-04` are resolved before compiling `Changes.pdf`. | Long; Team | In progress |
+* **`SYNC-01`–`SYNC-05` Closed:** Open placeholders in [PA4 report](report.md) Parts A–D have been completed, Build 2 (`feat/pa4-group-expense-debt` `66bb585`) and Build 3 (`main` `10a26af`) runtime baselines have been reconciled across [tech-stack-specification.md](tech-stack-specification.md), [c4-level1-system-context.md](c4-level1-system-context.md), and [PA4 report](report.md) Parts A–D.
+* **PA4 $\rightarrow$ PA5 Delta Log:** All newly added controllers (`+10`, total `17`), services/engines (`+12` interfaces / `32` impl classes), tables (`V4`–`V10`, total `23`), `ai-service` (`FastAPI 0.2.0`), `admin-web` (`React 19.2.0`), PA5 Android modules, and use-case scope updates are itemized in **[PA5 Changes.md](../PA5/Changes.md)**.

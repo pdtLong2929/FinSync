@@ -1,0 +1,29 @@
+flowchart TB
+    subgraph Actors["Primary Users & Human Actors"]
+        User["Regular User<br/>[Person]<br/>Personal wallets, budgets,<br/>savings goals & AI insights"]
+        GroupOwner["Group Owner / Member<br/>[Person]<br/>Shared groups, 4-mode splits<br/>& simplified debt settlement"]
+        Admin["System Administrator<br/>[Person]<br/>Account moderation, categories,<br/>exchange rates & telemetry"]
+    end
+
+    subgraph SystemBoundary["FinSync System Boundary"]
+        FinSync["FinSync Platform<br/>[Software System]<br/>Unified Personal Finance, Group Expense<br/>Splitter, Admin Portal & AI Financial Advisor"]
+    end
+
+    subgraph ExternalSystems["External Systems & Optional Services"]
+        LLMProvider["External LLM Provider<br/>[External System]<br/>Google Gemini API (gemini-2.5-flash)<br/>or OpenAI-compatible REST endpoint"]
+        SMTPServer["SMTP Mail Server (Optional)<br/>[External System]<br/>Password-reset email delivery<br/>via JavaMailSender (no-op if unset)"]
+    end
+
+    User -->|"Wallets, txns, budgets & AI<br/>(HTTP/HTTPS REST JSON + JWT)"| FinSync
+    GroupOwner -->|"Group bills, fund & settlements<br/>(HTTP/HTTPS REST JSON + JWT)"| FinSync
+    Admin -->|"User lock, categories & FX rates<br/>(HTTPS REST JSON + ROLE_ADMIN)"| FinSync
+
+    FinSync -->|"Sends CAT_*/GOAL_* aggregates<br/>(HTTPS JSON via FastAPI ai-service)"| LLMProvider
+    FinSync -.->|"Sends one-time reset tokens<br/>(SMTP when spring.mail.host set)"| SMTPServer
+
+    classDef person fill:#e8f1ff,stroke:#2b5b9e,color:#0f2544
+    classDef system fill:#dff3e4,stroke:#2f7a47,color:#11331c
+    classDef external fill:#f4f4f7,stroke:#696674,color:#25232c
+    class User,GroupOwner,Admin person
+    class FinSync system
+    class LLMProvider,SMTPServer external

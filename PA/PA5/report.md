@@ -94,11 +94,20 @@ TODO — Map the main features to two or three end-to-end workflows. Assign a sp
 | TODO | TODO | TODO | TODO | TODO | TODO |
 
 ### B.3 Technical overview (2–3 minutes)
-> *Performed by: TODO | Reviewed by: TODO | Edited by: TODO*
+> *Performed by: Ngo Thai Hoa (24120051) | Reviewed by: Nguyen Le Duc Nhat (24120403) | Edited by: Ngo Thai Hoa (24120051)*
 
-- Technology stack — TODO
-- Architecture and C4 diagrams — TODO
-- Spec Kit workflow and example — TODO
+* **Technology stack (`main` `10a26af`):**
+  * **Android Mobile Client (`src/mobile/`):** Kotlin `2.2.10`, AGP `9.4.1`, Gradle `9.6.0`, `compileSdk = 37` (`minSdk = 26`), Jetpack Compose BOM `2026.02.01`, Material 3, Retrofit `2.11.0` (`PersonalApi`) + `AccountHttp` (`HttpURLConnection`).
+  * **Admin Web Portal (`src/admin-web/`):** React `19.2.0`, TypeScript `~5.9.3`, Vite `^7.3.0`, native `fetch` (`AdminApi`), custom semantic CSS, Playwright `^1.58.0` E2E tests.
+  * **Backend Core API (`src/backend/`):** Java `21` LTS, Spring Boot `4.1.1`, Spring Security + Nimbus JOSE (`HS256` JWT) + `BCryptPasswordEncoder(12)`, Spring Data JPA (`ddl-auto=validate`), Spring Mail, Jackson 3, SpringDoc OpenAPI `3.0.2`.
+  * **AI Microservice (`src/ai-service/`):** Python `3.12-slim` / FastAPI `0.2.0`, Uvicorn, Pydantic, `httpx`, internal token verification (`X-Internal-Token`), Google Gemini (`gemini-2.5-flash`) / OpenAI-compatible provider + deterministic `BASIC` fallback.
+  * **Data, Caching & Orchestration (`docker-compose.yml`):** PostgreSQL `16-alpine` (Flyway `V1`–`V10`, **23 tables**), Redis `7-alpine` (AOF + `noeviction` for JWT `jti` denylist and atomic Lua AI daily rate limiter), and `init-secrets` (`alpine:3.21` generating `/run/finsync/*` secrets).
+* **Architecture and C4 diagrams (PA4 $\rightarrow$ PA5 Synchronized):**
+  * Full delta cataloged in [PA5 Changes.md](Changes.md), synchronized across [PA4 Tech Stack Specification](../PA4/tech-stack-specification.md), [PA4 C4 Level 1 System Context](../PA4/c4-level1-system-context.md), and [PA4 Report Parts B–D](../PA4/report.md).
+  * Updated Mermaid diagram sources in [screenshots/c4/](screenshots/c4/c4-level1-system-context.mmd): Level 1 System Context, Level 2 Containers (**7** logical containers/clients), Level 3 Backend (**17** REST controllers, **17** service interfaces / **32** `service.impl` classes, **23** repositories), Level 3 Mobile (`ServerPersonal`, `ServerReportEntry`, `AiAdvisorScreen`, `ServerGroups`, `bank/` removed), Level 3 Admin Web (`App`, `Overview`, `Users`, `Categories`, `ExchangeRates`), and Deployment Topology (`backend:8080`, `ai-service:8001`, internal `postgres:5432` & `redis:6379`).
+* **Spec Kit workflow and example:**
+  * Developed iteratively using three Spec Kit feature packages: [specs/001-finsync-core-system/](../../specs/001-finsync-core-system/spec.md) (PA3 Build 1 Account & Session baseline), [specs/002-group-expense-debt-simplification/](../../specs/002-group-expense-debt-simplification/spec.md) (PA4 Build 2 Group Splits & Two-Heap Debt Simplification), and [specs/003-personal-finance-admin-ai/](../../specs/003-personal-finance-admin-ai/spec.md) (PA5 Build 3 Personal Wallets/Txns/7s Undo, Budgets & §4.5 Savings Guardrails, Notifications/Debt Reminders, PDF/XLSX Export, Admin RBAC/Audit/`V10` Exchange Rates, and PII-Stripped AI Advisor).
+  * Concrete example (`specs/003`): specifying `BR-AI-03` (`CAT_*`/`GOAL_*` anonymization), 2-phase DB locking (`Phase 1 readOnly -> Redis Lua quota -> HttpAiAdvisoryClient :8001 -> Phase 2 ai_analyses`), and Hibernate 7 JSON `@Version` stability directly prevented concurrency deadlocks, PII leakage, and stale version conflicts during live integration (`64/64` Maven tests passing against PostgreSQL 16 + Redis 7).
 
 ## C. Reflective report
 > *Performed by: TODO | Reviewed by: TODO | Edited by: TODO*
