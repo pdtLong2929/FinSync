@@ -17,7 +17,7 @@ import java.time.Instant;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "gmail.refresh.token", havingValue = "false", matchIfMissing = true)
+@ConditionalOnProperty(name = "brevo.api.key", havingValue = "false", matchIfMissing = true)
 public class SmtpPasswordResetNotifier implements PasswordResetNotifier {
 
     private final ObjectProvider<JavaMailSender> mailSenderProvider;

@@ -13,7 +13,9 @@ Dùng cho thử nghiệm với dữ liệu giả. Một web service chạy Sprin
 | DB_PASSWORD | Mật khẩu role Neon |
 | GEMINI_API_KEY | Khóa Google AI Studio. Có thể đặt thêm GEMINI_MODEL nếu cần |
 
-Để gửi mã khôi phục qua Gmail, cấu hình thêm các biến trong [hướng dẫn Gmail API](GMAIL.md). Nếu bỏ qua bước này, hệ thống không gửi email.
+Để gửi mã khôi phục, vào Render → finsync-api → Environment, thêm đồng thời BREVO_API_KEY (khóa API trong Brevo → SMTP & API → API keys & MCP) và FINSYNC_MAIL_FROM (địa chỉ người gửi đã xác minh trong Brevo → Senders). Chọn lưu và triển khai lại. Không dùng SMTP key. Nếu bỏ qua bước này, hệ thống không gửi email.
+
+Dùng tài khoản thử của bạn để kiểm tra Forgot password. Nhập mã mới nhất trong vòng 30 phút, đặt mật khẩu mới rồi đăng nhập lại. Nếu không nhận được thư, kiểm tra thư rác, nhật ký giao dịch Brevo và Render Logs với cụm Brevo password reset delivery failed.
 
 Nếu cần tài khoản admin đầu tiên, đặt FINSYNC_BOOTSTRAP_ADMIN_EMAIL và FINSYNC_BOOTSTRAP_ADMIN_PASSWORD trong Environment của web service. Sau khi tạo thành công, gỡ hai biến rồi deploy lại.
 
