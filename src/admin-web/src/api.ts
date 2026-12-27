@@ -28,7 +28,7 @@ async function request<T>(path: string, method: string, token?: string, data?: o
   if (data) headers.set('Content-Type', 'application/json');
   const response = await fetch(`/api/v1/${path}`, {
     method, headers, body: data ? JSON.stringify(data) : undefined,
-    redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15_000),
+    redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(120_000),
   });
   if (!response.ok) {
     const problem = await response.json().catch(() => null) as { message?: string } | null;

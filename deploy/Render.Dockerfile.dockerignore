@@ -1,0 +1,17 @@
+**
+!src/
+!src/admin-web/
+!src/admin-web/*.json
+!src/admin-web/*.ts
+!src/admin-web/index.html
+!src/admin-web/src/**
+!src/admin-web/tests/**
+!src/backend/
+!src/backend/pom.xml
+!src/backend/src/main/**
+!src/ai-service/
+!src/ai-service/app/**
+!deploy/
+!deploy/start-render.sh
+**/__pycache__
+**/.env*

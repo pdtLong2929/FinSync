@@ -1,0 +1,38 @@
+services:
+  - type: keyvalue
+    name: finsync-cache
+    region: singapore
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+  - type: web
+    name: finsync-api
+    region: singapore
+    plan: free
+    runtime: docker
+    branch: final-production
+    autoDeployTrigger: commit
+    dockerfilePath: ./deploy/Render.Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_SERVICE_TOKEN
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: FINSYNC_MAIL_FROM
+        sync: false
+      - key: SPRING_DATA_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: finsync-cache
+          property: connectionString

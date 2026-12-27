@@ -47,7 +47,7 @@ internal class AccountHttp(baseUrl: String, allowLocalHttp: Boolean) {
         try {
             connection.requestMethod = method; connection.instanceFollowRedirects = false
             connection.connectTimeout = 10_000
-            connection.readTimeout = if (path == "ai/analyses") 65_000 else 10_000
+            connection.readTimeout = if (path == "ai/analyses") 185_000 else 120_000
             connection.setRequestProperty("Accept", "application/json")
             if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
             if (payload != null) {
