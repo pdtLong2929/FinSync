@@ -7,9 +7,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import com.finsync.auth.AccountApiException
 import com.finsync.auth.AuthFailure
 import com.finsync.domain.EntryType
+import com.finsync.domain.ReceiptAttachment
 import com.finsync.domain.WalletTransfer
 import com.finsync.domain.walletValidation
 import com.finsync.ui.FinanceState
@@ -25,6 +27,8 @@ import java.util.UUID
 internal fun ServerPersonalFlow(server: ServerPersonal, hidden: Boolean, onPrivacy: () -> Unit,
     exit: () -> Unit, onTransfer: () -> Unit, onTransferHistory: () -> Unit, initialRoute: String = "wallets") {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val receiptStore = remember(context) { ReceiptAttachmentStore(context) }
     val feedback = remember { SnackbarHostState() }
     val saved = rememberSaveableStateHolder()
     var route by rememberSaveable(initialRoute) { mutableStateOf(initialRoute) }
@@ -35,6 +39,8 @@ internal fun ServerPersonalFlow(server: ServerPersonal, hidden: Boolean, onPriva
     var error by remember { mutableStateOf<String?>(null) }
     var recentWallet by rememberSaveable { mutableStateOf("") }
     var recentCategory by rememberSaveable { mutableStateOf("") }
+    var pendingReceipt by remember { mutableStateOf<ImportedReceipt?>(null) }
+    var pendingReceiptEntryId by rememberSaveable { mutableStateOf<String?>(null) }
 
     suspend fun reload() {
         try {
@@ -131,22 +137,63 @@ internal fun ServerPersonalFlow(server: ServerPersonal, hidden: Boolean, onPriva
                         })
                     route == "entry-new" || route.startsWith("entry-edit/") -> {
                         val requestId = rememberSaveable { UUID.randomUUID().toString() }
+                        var formReceipt by remember(route) { mutableStateOf<ImportedReceipt?>(null) }
                         TransactionFormScreen(state, entry, {
+                            val stale = formReceipt?.localPath
+                            formReceipt = null
+                            scope.launch { receiptStore.discard(stale) }
                             go(entry?.let { "entry/${it.id}" } ?: "transactions")
                         }, { amount, walletId, kind, category, date, note ->
                             val id = state.categories.firstOrNull { it.type == kind && it.name == category }?.id
                             if (id == null) "Choose a server category."
-                            else write { server.saveEntry(entry, current.transactionVersions[entry?.id],
-                                requestId, amount, walletId, kind, id, date, note) }.also { failure ->
-                                if (failure == null) {
+                            else if (writing) "Wait for the current request to finish."
+                            else {
+                                writing = true
+                                try {
+                                    val savedId = server.saveEntry(entry, current.transactionVersions[entry?.id],
+                                        requestId, amount, walletId, kind, id, date, note)
+                                    val selectedPhoto = formReceipt
+                                    var uploadFailed = false
+                                    if (selectedPhoto != null) {
+                                        try {
+                                            server.addAttachment(savedId, selectedPhoto.storageKey,
+                                                selectedPhoto.originalName, selectedPhoto.contentType, selectedPhoto.sizeBytes)
+                                            formReceipt = null
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            uploadFailed = true
+                                            pendingReceipt = selectedPhoto
+                                            pendingReceiptEntryId = savedId
+                                            formReceipt = null
+                                        }
+                                    }
+                                    reload()
                                     recentWallet = walletId
                                     if (kind == EntryType.EXPENSE) recentCategory = category
-                                    go(entry?.let { "entry/${it.id}" } ?: "transactions")
-                                    scope.launch { feedback.showSnackbar("Transaction saved") }
+                                    val nextRoute = if (uploadFailed) "entry/$savedId" else entry?.let { "entry/${it.id}" } ?: "transactions"
+                                    writing = false
+                                    go(nextRoute)
+                                    scope.launch {
+                                        feedback.showSnackbar(when {
+                                            uploadFailed -> "Transaction saved, but receipt upload failed. Reconnect and tap Retry upload."
+                                            selectedPhoto != null -> "Transaction and receipt saved"
+                                            else -> "Transaction saved"
+                                        })
+                                    }
+                                    null
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    explain(failure)
+                                } finally {
+                                    writing = false
                                 }
                             }
                         },
-                            today = LocalDate.now())
+                            today = LocalDate.now(),
+                            pendingReceipt = formReceipt,
+                            onPendingReceiptChange = { formReceipt = it })
                     }
                     route.startsWith("entry/") && entry != null ->
                         TransactionDetailsScreen(entry, state.wallets.find { it.id == entry.walletId }, hidden,
@@ -161,6 +208,47 @@ internal fun ServerPersonalFlow(server: ServerPersonal, hidden: Boolean, onPriva
                                             feedback.showSnackbar(undoFailure ?: "Transaction restored")
                                         }
                                     }
+                                }
+                            },
+                            pendingReceipt = pendingReceipt.takeIf { pendingReceiptEntryId == entry.id },
+                            onAttachReceipt = { receipt ->
+                                if (writing) "Wait for the current request to finish."
+                                else {
+                                    writing = true
+                                    try {
+                                        server.addAttachment(entry.id, receipt.storageKey, receipt.originalName,
+                                            receipt.contentType, receipt.sizeBytes)
+                                        reload()
+                                        scope.launch { feedback.showSnackbar("Receipt photo saved") }
+                                        null
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        when {
+                                            failure is AccountApiException && failure.reason == AuthFailure.SessionExpired ->
+                                                "Sign in again before uploading this receipt."
+                                            failure is PersonalApiFailure && failure.status in setOf(400, 409, 422) ->
+                                                explain(failure)
+                                            else ->
+                                                "Upload failed. Check your connection and tap Retry upload."
+                                        }
+                                    } finally {
+                                        writing = false
+                                    }
+                                }
+                            },
+                            onRemoveReceipt = { attachment: ReceiptAttachment ->
+                                write {
+                                    server.deleteAttachment(entry.id, attachment.id)
+                                    receiptStore.discard(receiptStore.resolveLocalPath(attachment.storageKey))
+                                }.also { failure ->
+                                    if (failure == null) scope.launch { feedback.showSnackbar("Receipt photo removed") }
+                                }
+                            },
+                            onClearPendingReceipt = {
+                                if (pendingReceiptEntryId == entry.id) {
+                                    pendingReceipt = null
+                                    pendingReceiptEntryId = null
                                 }
                             })
                     else -> TransactionHistoryScreen(state, hidden, onPrivacy,

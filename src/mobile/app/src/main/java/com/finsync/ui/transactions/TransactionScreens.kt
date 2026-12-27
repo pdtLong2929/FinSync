@@ -1,5 +1,10 @@
 package com.finsync.ui.transactions
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import com.finsync.ui.theme.LiquidTokens
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
@@ -39,7 +48,9 @@ import com.finsync.ui.theme.FinSyncTheme
 import com.finsync.ui.theme.LocalFinanceColors
 import com.finsync.ui.theme.Space
 import com.finsync.ui.theme.MetalTokens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.finsync.ui.wallets.EntryRow
 
 @Composable
@@ -47,7 +58,11 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
                           onSave: suspend (String, String, EntryType, String, String, String) -> String?,
                           onAddCategory: ((String, EntryType) -> String?)? = null,
                           onVisual: (String, CategoryIcon, CategoryColor) -> Unit = { _, _, _ -> },
-                          today: java.time.LocalDate = DemoFixtures.today) {
+                          today: java.time.LocalDate = DemoFixtures.today,
+                          pendingReceipt: ImportedReceipt? = null,
+                          onPendingReceiptChange: ((ImportedReceipt?) -> Unit)? = null) {
+    val context = LocalContext.current
+    val receiptStore = remember(context) { ReceiptAttachmentStore(context) }
     val initialWallet = entry?.walletId ?: state.wallets.firstOrNull { it.id == state.recentWalletId && !it.archived }?.id
         ?: state.wallets.firstOrNull { !it.archived }?.id.orEmpty()
     val initialCategory = entry?.category ?: state.recentExpenseCategory
@@ -59,10 +74,26 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
     var note by rememberSaveable { mutableStateOf(entry?.note ?: "") }
     var selectingCategory by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var receiptError by rememberSaveable { mutableStateOf<String?>(null) }
     var validationRequested by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && onPendingReceiptChange != null) {
+            scope.launch {
+                val previousPath = pendingReceipt?.localPath
+                try {
+                    val imported = receiptStore.importReceipt(uri)
+                    onPendingReceiptChange(imported)
+                    receiptError = null
+                    receiptStore.discard(previousPath)
+                } catch (_: Exception) {
+                    receiptError = "Couldn't open that photo. Choose another image."
+                }
+            }
+        }
+    }
     val kind = EntryType.valueOf(type)
     val fieldErrors = if (validationRequested) transactionFieldErrors(amount,
         state.wallets.find { it.id == walletId }, category, kind, date, today, state.categories, note)
@@ -86,7 +117,8 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
     }
     val dirty = amount != (entry?.amount?.toString() ?: "") || walletId != initialWallet ||
         type != (entry?.type?.name ?: EntryType.EXPENSE.name) || category != initialCategory ||
-        date != (entry?.date?.toString() ?: today.toString()) || note != (entry?.note ?: "")
+        date != (entry?.date?.toString() ?: today.toString()) || note != (entry?.note ?: "") ||
+        pendingReceipt != null
     if (selectingCategory) {
         CategorySelectionScreen(state.categories.filter { it.type == kind }, { selectingCategory = false },
             { category = it; selectingCategory = false; error = null },
@@ -125,6 +157,35 @@ fun TransactionFormScreen(state: FinanceState, entry: LedgerEntry?, onBack: () -
         item { ChromeTextField(note, { note = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Notes (optional)") }, minLines = 1,
             isError = fieldErrors.note != null,
             supportingText = { ErrorText(fieldErrors.note); if (note.length > 240) Text("${note.length}/300") }) }
+        if (onPendingReceiptChange != null) item {
+            LiquidCard(Modifier.fillMaxWidth()) {
+                Text("Receipt photo (optional)", style = MaterialTheme.typography.titleMedium)
+                if (pendingReceipt != null) {
+                    ReceiptPreviewImage(pendingReceipt.localPath)
+                    Text(pendingReceipt.originalName, style = MaterialTheme.typography.bodyMedium)
+                    Text("${formatReceiptSize(pendingReceipt.sizeBytes)} · Will be uploaded when saved",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.small)) {
+                        MetalOutlineButton(onClick = {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }, enabled = !saving) { Text("Change photo") }
+                        TextButton(onClick = {
+                            val oldPath = pendingReceipt.localPath
+                            onPendingReceiptChange(null)
+                            receiptError = null
+                            scope.launch { receiptStore.discard(oldPath) }
+                        }, enabled = !saving) { Text("Remove photo") }
+                    }
+                } else {
+                    Text("Attach a receipt image from your gallery.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    MetalOutlineButton(onClick = {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }, enabled = !saving) { Text("Choose receipt photo") }
+                }
+                ErrorText(receiptError)
+            }
+        }
     }
 }
 
@@ -375,7 +436,8 @@ private fun TransactionHistoryRow(entry: LedgerEntry, walletName: String, hidden
                 CategoryBadge(entry.category, entry.categoryId)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.small)) {
                     Text(entry.note.ifBlank { entry.category }, style = MaterialTheme.typography.titleMedium)
-                    Text("${entry.category} · $walletName", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${entry.category} · $walletName" + if (entry.attachments.isNotEmpty()) " · Receipt" else "",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (stack) Text(amount, style = MaterialTheme.typography.titleMedium, color = tone)
                 }
                 if (!stack) Text(amount, Modifier.widthIn(max = amountWidth), style = MaterialTheme.typography.titleMedium, color = tone)
@@ -386,8 +448,34 @@ private fun TransactionHistoryRow(entry: LedgerEntry, walletName: String, hidden
 
 @Composable
 fun TransactionDetailsScreen(entry: LedgerEntry, wallet: Wallet?, hidden: Boolean, onBack: () -> Unit,
-                             onEdit: () -> Unit, onDelete: () -> Unit) {
+                             onEdit: () -> Unit, onDelete: () -> Unit,
+                             pendingReceipt: ImportedReceipt? = null,
+                             onAttachReceipt: (suspend (ImportedReceipt) -> String?)? = null,
+                             onRemoveReceipt: (suspend (ReceiptAttachment) -> String?)? = null,
+                             onClearPendingReceipt: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    val receiptStore = remember(context) { ReceiptAttachmentStore(context) }
+    val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmRemoveAttachment by remember { mutableStateOf<ReceiptAttachment?>(null) }
+    var selectedReceipt by remember(entry.id, pendingReceipt) { mutableStateOf(pendingReceipt) }
+    var uploadError by remember(entry.id) { mutableStateOf<String?>(null) }
+    var uploading by remember { mutableStateOf(false) }
+    var removingId by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val previousPath = selectedReceipt?.localPath
+                try {
+                    selectedReceipt = receiptStore.importReceipt(uri)
+                    uploadError = null
+                    receiptStore.discard(previousPath)
+                } catch (_: Exception) {
+                    uploadError = "Couldn't open that photo. Choose another image."
+                }
+            }
+        }
+    }
     FeaturePage("Transaction details", onBack) {
         item { LiquidMetalSurface(Modifier.fillMaxWidth(), refined = true) {
             CategoryBadge(entry.category, entry.categoryId)
@@ -396,6 +484,85 @@ fun TransactionDetailsScreen(entry: LedgerEntry, wallet: Wallet?, hidden: Boolea
         } }
         item { LedgerRow("Wallet", wallet?.name ?: "Unavailable wallet", "Personal ledger") }
         item { LedgerRow(entry.category, entry.date.toString(), entry.note.ifBlank { "No notes" }, category = entry.category, categoryId = entry.categoryId) }
+        if (onAttachReceipt != null) {
+            item {
+                LiquidCard(Modifier.fillMaxWidth()) {
+                    Text("Receipt photos", style = MaterialTheme.typography.titleMedium)
+                    if (entry.attachments.isEmpty() && selectedReceipt == null) {
+                        Text("No receipt photo attached.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    entry.attachments.forEach { attachment ->
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.small)) {
+                            ReceiptPreviewImage(receiptStore.resolveLocalPath(attachment.storageKey))
+                            Text(attachment.originalName, style = MaterialTheme.typography.bodyMedium)
+                            Text("${formatReceiptSize(attachment.sizeBytes)} · Saved on server",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (onRemoveReceipt != null) {
+                                TextButton(
+                                    onClick = { confirmRemoveAttachment = attachment },
+                                    enabled = !uploading && removingId == null,
+                                ) { Text(if (removingId == attachment.id) "Removing…" else "Remove receipt") }
+                            }
+                        }
+                    }
+                    val draft = selectedReceipt
+                    if (draft != null) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.small)) {
+                            ReceiptPreviewImage(draft.localPath)
+                            Text(draft.originalName, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "${formatReceiptSize(draft.sizeBytes)} · " +
+                                    if (uploadError != null) "Not uploaded yet — retry when back online" else "Ready to upload",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (uploadError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            ErrorText(uploadError)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.small)) {
+                                MetalButton(onClick = {
+                                    if (!uploading) {
+                                        uploading = true
+                                        uploadError = null
+                                        scope.launch {
+                                            try {
+                                                val failure = onAttachReceipt(draft)
+                                                if (failure == null) {
+                                                    selectedReceipt = null
+                                                    onClearPendingReceipt?.invoke()
+                                                } else {
+                                                    uploadError = failure
+                                                }
+                                            } finally {
+                                                uploading = false
+                                            }
+                                        }
+                                    }
+                                }, enabled = !uploading && removingId == null) {
+                                    Text(when {
+                                        uploading -> "Uploading…"
+                                        uploadError != null -> "Retry upload"
+                                        else -> "Upload receipt"
+                                    })
+                                }
+                                TextButton(onClick = {
+                                    val path = draft.localPath
+                                    selectedReceipt = null
+                                    uploadError = null
+                                    onClearPendingReceipt?.invoke()
+                                    scope.launch { receiptStore.discard(path) }
+                                }, enabled = !uploading) { Text("Cancel selection") }
+                            }
+                        }
+                    } else {
+                        ErrorText(uploadError)
+                        MetalOutlineButton(
+                            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            enabled = !uploading && removingId == null,
+                        ) { Text("Attach receipt photo") }
+                    }
+                }
+            }
+        }
         item { MetalButton(onClick = onEdit) { Text("Edit transaction") } }
         item { TextButton(onClick = { confirmDelete = true }) { Text("Delete transaction") } }
     }
@@ -403,6 +570,57 @@ fun TransactionDetailsScreen(entry: LedgerEntry, wallet: Wallet?, hidden: Boolea
         text = { Text("The wallet balance will be recalculated. You can undo using the message shown after deletion.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
+    confirmRemoveAttachment?.let { attachment ->
+        MetalDialog(
+            onDismissRequest = { confirmRemoveAttachment = null },
+            title = { Text("Remove receipt photo?") },
+            text = { Text("This removes ${attachment.originalName} from this transaction.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemoveAttachment = null
+                    if (onRemoveReceipt != null) {
+                        removingId = attachment.id
+                        uploadError = null
+                        scope.launch {
+                            try {
+                                val failure = onRemoveReceipt(attachment)
+                                if (failure != null) uploadError = failure
+                            } finally {
+                                removingId = null
+                            }
+                        }
+                    }
+                }) { Text("Remove") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemoveAttachment = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun ReceiptPreviewImage(path: String?) {
+    val photo by produceState<ImageBitmap?>(null, path) {
+        value = path?.let {
+            withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull()
+            }
+        }
+    }
+    val bitmap = photo ?: return
+    Image(
+        bitmap = bitmap,
+        contentDescription = "Receipt photo preview",
+        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+        contentScale = ContentScale.Fit,
+    )
+}
+
+private fun formatReceiptSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> "${(bytes + 1023L) / 1024L} KB"
+    else -> "$bytes B"
 }
 
 @Preview(name = "Transaction form", showBackground = true)

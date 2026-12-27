@@ -12,9 +12,17 @@ data class Wallet(
     val id: String, val name: String, val type: WalletType, val archived: Boolean = false,
     val serverBalance: Long? = null,
 )
+data class ReceiptAttachment(
+    val id: String,
+    val storageKey: String,
+    val originalName: String,
+    val contentType: String,
+    val sizeBytes: Long,
+)
 data class LedgerEntry(
     val id: String, val walletId: String, val type: EntryType, val amount: Long,
     val category: String, val date: LocalDate, val note: String = "", val transferId: String? = null, val categoryId: String? = null,
+    val attachments: List<ReceiptAttachment> = emptyList(),
 )
 
 const val MAX_AMOUNT = 999_999_999_999L

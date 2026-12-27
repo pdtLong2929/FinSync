@@ -60,6 +60,12 @@ private interface PersonalApi {
     @POST("api/v1/transactions/{id}/undo")
     suspend fun undoTransaction(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 
+    @POST("api/v1/transactions/{id}/attachments")
+    suspend fun addAttachment(@Header("Authorization") token: String, @Path("id") id: String, @Body body: RequestBody): Response<ResponseBody>
+
+    @DELETE("api/v1/transactions/{id}/attachments/{attachmentId}")
+    suspend fun deleteAttachment(@Header("Authorization") token: String, @Path("id") id: String, @Path("attachmentId") attachmentId: String): Response<ResponseBody>
+
     @GET("api/v1/budgets")
     suspend fun budgets(@Header("Authorization") token: String, @Query("currencyCode") currency: String,
         @Query("includeArchived") archived: Boolean): Response<ResponseBody>
@@ -162,11 +168,23 @@ internal class ServerPersonal(private val auth: HttpAuthRepository) {
                 if (row.getString("walletId") !in walletIds || row.optBoolean("deleted")) continue
                 val kind = EntryType.entries.find { it.name == row.getString("type") && it.isTransaction } ?: continue
                 val category = row.optional("categoryName") ?: "Uncategorized"
+                val attachments = if (row.has("attachments") && !row.isNull("attachments")) {
+                    row.rows("attachments").map { att ->
+                        ReceiptAttachment(
+                            id = att.getString("id"),
+                            storageKey = att.getString("storageKey"),
+                            originalName = att.getString("originalName"),
+                            contentType = att.getString("contentType"),
+                            sizeBytes = att.getLong("sizeBytes"),
+                        )
+                    }
+                } else emptyList()
                 entries += LedgerEntry(
                     row.getString("id"), row.getString("walletId"), kind,
                     row.getString("amount").toBigDecimal().longValueExact(), category,
                     LocalDate.parse(row.getString("transactionDate")), row.optional("note") ?: row.optional("title").orEmpty(),
                     categoryId = row.optional("categoryId"),
+                    attachments = attachments,
                 ) to row.getLong("version")
             }
             page++
@@ -233,6 +251,32 @@ internal class ServerPersonal(private val auth: HttpAuthRepository) {
 
     suspend fun delete(id: String) { call { deleteTransaction(it, id) } }
     suspend fun undo(id: String) { call { undoTransaction(it, id) } }
+
+    suspend fun addAttachment(
+        transactionId: String,
+        storageKey: String,
+        originalName: String,
+        contentType: String,
+        sizeBytes: Long,
+    ): ReceiptAttachment {
+        val body = JSONObject()
+            .put("storageKey", storageKey)
+            .put("originalName", originalName)
+            .put("contentType", contentType)
+            .put("sizeBytes", sizeBytes)
+        val saved = call { addAttachment(it, transactionId, body.requestBody()) }
+        return ReceiptAttachment(
+            id = saved.getString("id"),
+            storageKey = saved.getString("storageKey"),
+            originalName = saved.getString("originalName"),
+            contentType = saved.getString("contentType"),
+            sizeBytes = saved.getLong("sizeBytes"),
+        )
+    }
+
+    suspend fun deleteAttachment(transactionId: String, attachmentId: String) {
+        call { deleteAttachment(it, transactionId, attachmentId) }
+    }
 
     suspend fun expenseCategories(): List<Category> = call { categories(it) }.rows("items")
         .filter { it.isNull("archivedAt") && it.getString("type") == "EXPENSE" }
