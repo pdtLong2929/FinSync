@@ -12,10 +12,10 @@ Dùng cho thử nghiệm với dữ liệu giả. Một web service chạy Sprin
 | DB_USERNAME | Role trên Neon |
 | DB_PASSWORD | Mật khẩu role Neon |
 | GEMINI_API_KEY | Khóa Google AI Studio. Có thể đặt thêm GEMINI_MODEL nếu cần |
-| BREVO_API_KEY | Khóa API Brevo để gửi mã khôi phục qua HTTPS |
-| FINSYNC_MAIL_FROM | Email người gửi đã xác minh ở Brevo |
+
+Bản triển khai này không gửi email khôi phục mật khẩu. Đăng ký và đăng nhập không cần email xác minh.
 
 Nếu cần tài khoản admin đầu tiên, đặt FINSYNC_BOOTSTRAP_ADMIN_EMAIL và FINSYNC_BOOTSTRAP_ADMIN_PASSWORD trong Environment của web service. Sau khi tạo thành công, gỡ hai biến rồi deploy lại.
 
-4. Kiểm tra URL Render thật tại /actuator/health và trang quản trị tại /. Thử đăng ký, đăng nhập, nhận email và AI với dữ liệu mẫu. Kiểm tra log và bộ nhớ khi có nhiều thiết bị. Không đưa khóa dịch vụ vào APK.
+4. Kiểm tra URL Render thật tại /actuator/health và trang quản trị tại /. Thử đăng ký, đăng nhập và AI với dữ liệu mẫu. Kiểm tra log và bộ nhớ khi có nhiều thiết bị. Không đưa khóa dịch vụ vào APK.
 5. Đặt ANDROID_HOME trỏ tới SDK 37 (Build Tools 37.0.0), dùng JDK 25 và đặt FINSYNC_KEYSTORE trỏ tới đường dẫn tuyệt đối của khóa ký riêng ở ngoài Git. Truyền hostname thật cho scripts/build-online-apk.sh, không thêm /api/v1. Không cần chạy Docker Compose hoặc Caddy trên Render.

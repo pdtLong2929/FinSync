@@ -27,10 +27,6 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
-      - key: BREVO_API_KEY
-        sync: false
-      - key: FINSYNC_MAIL_FROM
-        sync: false
       - key: SPRING_DATA_REDIS_URL
         fromService:
           type: keyvalue
