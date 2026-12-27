@@ -3,6 +3,7 @@ package com.finsync.service.impl;
 import com.finsync.service.PasswordResetNotifier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -16,6 +17,7 @@ import java.time.Instant;
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "gmail.refresh.token", havingValue = "false", matchIfMissing = true)
 public class SmtpPasswordResetNotifier implements PasswordResetNotifier {
 
     private final ObjectProvider<JavaMailSender> mailSenderProvider;

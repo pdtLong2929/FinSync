@@ -13,7 +13,7 @@ Dùng cho thử nghiệm với dữ liệu giả. Một web service chạy Sprin
 | DB_PASSWORD | Mật khẩu role Neon |
 | GEMINI_API_KEY | Khóa Google AI Studio. Có thể đặt thêm GEMINI_MODEL nếu cần |
 
-Bản triển khai này không gửi email khôi phục mật khẩu. Đăng ký và đăng nhập không cần email xác minh.
+Để gửi mã khôi phục qua Gmail, cấu hình thêm các biến trong [hướng dẫn Gmail API](GMAIL.md). Nếu bỏ qua bước này, hệ thống không gửi email.
 
 Nếu cần tài khoản admin đầu tiên, đặt FINSYNC_BOOTSTRAP_ADMIN_EMAIL và FINSYNC_BOOTSTRAP_ADMIN_PASSWORD trong Environment của web service. Sau khi tạo thành công, gỡ hai biến rồi deploy lại.
 
